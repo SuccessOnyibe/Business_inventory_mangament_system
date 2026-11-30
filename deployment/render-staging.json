@@ -7,8 +7,8 @@
   "plan": "free",
   "source": "direct_cli",
   "auto_deploy": false,
-  "deploy_id": "dep-dc6r7iutlv9c7380rg5g",
+  "deploy_id": "dep-dc6rc4brjlhs73efcea0",
   "status": "live",
   "verified_date": "2026-11-30",
-  "deployed_commit": "c368224c1715f4b57098c5767329502c80b20883"
+  "deployed_commit": "252279041ae4a0ce50e2c96568d265969a599463"
 }

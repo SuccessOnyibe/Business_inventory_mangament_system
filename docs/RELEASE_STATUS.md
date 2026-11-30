@@ -225,3 +225,21 @@ The first reported-live rollout served old assets; a clean-cache redeploy was
 required. Deployment dep-dc6r7iutlv9c7380rg5g was verified against source hashes,
 PWA update and offline shell loading. Deployment metadata points to that verified
 clean deployment, not the earlier mismatched rollout.
+
+
+## App-wide handheld navigation (2026-11-30)
+
+Deployed 2522790 with a clean build. Screens up to 720px use persistent Sales,
+Stock, Customers and Menu shortcuts and a searchable All tasks dialog. The dialog
+reuses existing navigation permissions/offline rules, closes when selecting a task,
+and supports Close/backdrop dismissal. Desktop navigation remains intact.
+
+Forms stack in one column; touch controls and compact headers apply throughout.
+Business tables become labelled record cards without dropping fields or actions.
+The basket shortcut stays above the bottom navigation. Login is compact on small
+screens. No backend rules, database schema or business records changed.
+
+Validated 72 page/viewport combinations, actual handheld menu/filter navigation,
+existing online workflow/permission checks, offline menu restrictions and offline
+sales recovery, plus three shell/markup checks. Public deployment verification
+confirmed matching HTML/CSS/scripts, PWA upgrade and offline shell reload.
