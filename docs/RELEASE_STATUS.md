@@ -204,3 +204,24 @@ layout cases and three public-shell tests passed. Live checks confirmed matching
 assets, PWA upgrade and offline shell reload without camera use or business writes.
 Physical barcode decoding still needs a real-label test on the actual POS browser;
 this does not add a vendor-specific laser-scanner or printer SDK integration.
+
+
+## Barcode recognition fallback (2026-11-30)
+
+Deployed c368224 with locally bundled ZXing 0.23.0 (Apache-2.0 license and checksum
+included), independent of native BarcodeDetector. Actual photographic EAN-13
+fixtures and rotated labels decode successfully. Automated photo-frame scans also
+succeed when native detection returns nothing or stalls. Tests cover empty frames,
+continuous-focus requests, camera switching, torch controls, cancellation and late
+permission cleanup. A delayed dialog-close event no longer closes a new camera.
+The native decoder has a short timeout so it cannot block the bundled fallback.
+
+The scanner offers supported camera/light controls and gives tips after ten seconds
+without a result. Shell version 4 caches the decoder for offline use. Offline
+sales/recovery and public-shell tests passed; the physical DT2 still needs a real
+camera/label test. No live business transactions were created during testing.
+
+The first reported-live rollout served old assets; a clean-cache redeploy was
+required. Deployment dep-dc6r7iutlv9c7380rg5g was verified against source hashes,
+PWA update and offline shell loading. Deployment metadata points to that verified
+clean deployment, not the earlier mismatched rollout.
