@@ -1,8 +1,8 @@
 /* Cache public app files only: authenticated APIs and receipts never enter Cache Storage. */
 'use strict';
 // Bump this version whenever a cached app file changes in a later release.
-const VERSION='festy-shell-3';
-const ASSETS=['./','./index.html','./style.css','./offline-store.js','./offline.js','./app.js','./barcode-scanner.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const VERSION='festy-shell-4';
+const ASSETS=['./','./index.html','./style.css','./offline-store.js','./offline.js','./app.js','./barcode-scanner.js','./vendor/zxing-0.23.0.min.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const URLS=ASSETS.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('festy-shell-')&&name!==VERSION)await caches.delete(name);await self.clients.claim();})()));

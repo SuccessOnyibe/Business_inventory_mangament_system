@@ -213,8 +213,8 @@ cluster each time; it never depends on old Windows temporary database files.
 
 Scan barcode buttons are available in Sales, Add stock, and the create/edit product
 barcode fields. They open a rear-camera preview after the user permits camera
-access. Frames are decoded on the device with BarcodeDetector; no images are
-uploaded and no scanning library is downloaded at runtime. This also works offline
+access. Frames are decoded on the device with native BarcodeDetector and a bundled ZXing
+0.23.0 fallback. No images are uploaded and no library is fetched at scan time. This also works offline
 on a prepared device when its browser supports camera barcode decoding.
 
 Product scans fill the barcode field; save the product separately to assign it.
@@ -224,8 +224,8 @@ Receiving scans select the product only: choose the branch, enter the delivered
 quantity, and confirm Add stock to branch. A hardware scanner can also type into
 Scan delivered product and send Enter, or use Find product.
 
-Camera decoding requires HTTPS/localhost, camera permission and a browser exposing
-BarcodeDetector with a supported product format. Unsupported browsers, missing
+Camera decoding requires HTTPS/localhost and camera permission. Native detection
+is optional: ZXing reads frames when it is missing or returns no code. Missing
 cameras and denied permissions show an explanation. Keyboard-mode hardware scanners
 and manual entry remain available. Closing, hiding the app or signing out releases
 the camera; a late permission grant after cancellation is also cleaned up. These
@@ -234,3 +234,21 @@ buttons do not invoke a vendor-specific built-in laser scanner SDK.
 The scanner browser suite simulates the camera and decoder to verify routing,
 leading zeros, single-read behavior, denied access and cleanup without using a real
 camera or business data. A real barcode should still be tested on the actual POS.
+
+
+### Barcode recognition fallback
+
+The decoder also tries rotated frames for vertical labels. Continuous camera focus
+is requested when advertised by the camera. After permission, a Camera selector
+appears when multiple video inputs exist; a light button appears when the active
+camera advertises torch support. After ten seconds without a result the scanner
+shows focus/glare/distance tips and continues trying instead of silently waiting.
+Each successful scan still closes the camera and returns one code.
+
+ZXing 0.23.0 is pinned in frontend/vendor with its Apache-2.0 license and checksum.
+The PWA caches this file, so scans do not require a CDN. Scanner tests decode actual
+upstream photographic EAN-13 images, rotated images and empty frames; they also
+feed photo pixels through the automatic loop while the native reader returns no
+results. Camera hardware remains simulated; test the DT2's physical camera/labels
+on the device after updating. Decoder images and expected values are in
+backend/tests/fixtures/barcodes, with upstream provenance.

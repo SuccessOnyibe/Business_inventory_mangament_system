@@ -12,6 +12,7 @@
   <script src="./offline-store.js" defer></script>
   <script src="./offline.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./vendor/zxing-0.23.0.min.js" defer></script>
   <script src="./barcode-scanner.js" defer></script>
 </head>
 <body>
@@ -375,6 +376,6 @@
     </main>
   </div>
   <section id="print-receipt" hidden aria-label="Printable sales receipt"><div id="receipt-paper"></div></section>
-<dialog id="barcode-dialog" aria-labelledby="barcode-title"><h2 id="barcode-title">Scan a product barcode</h2><p>Point the rear camera at the printed barcode. One scan is read at a time.</p><video id="barcode-video" muted playsinline autoplay></video><p id="barcode-status" role="status">Starting camera...</p><button id="barcode-close" class="secondary" type="button">Close scanner</button></dialog>
+<dialog id="barcode-dialog" aria-labelledby="barcode-title"><h2 id="barcode-title">Scan a product barcode</h2><p>Point the rear camera at the printed barcode. One scan is read at a time.</p><label id="barcode-camera-label" hidden>Camera<select id="barcode-camera"></select></label><button id="barcode-light" type="button" class="secondary" hidden>Turn light on</button><video id="barcode-video" muted playsinline autoplay></video><p id="barcode-status" role="status">Starting camera...</p><button id="barcode-close" class="secondary" type="button">Close scanner</button></dialog>
 </body>
 </html>
