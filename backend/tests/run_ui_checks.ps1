@@ -3,17 +3,18 @@ param([ValidateSet('layout','smoke','offline')][string]$Suite = 'layout', [switc
 $ErrorActionPreference='Stop'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $backend=Join-Path $projectRoot 'backend'
-$cluster=Join-Path $env:TEMP 'inventory-postgres-27bc6b445d1840e7b9add170b5237454'
 $pgCtl='C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe'
-if(-not(Test-Path -LiteralPath $cluster)){throw 'Dedicated UI-test cluster is missing; business PostgreSQL will not be used'}
-& $pgCtl -D $cluster status *> $null
-if($LASTEXITCODE -eq 0){throw 'Test cluster already running; this runner will not take ownership of an existing session'}
-if(Get-NetTCPConnection -State Listen -LocalPort 58541,9223 -ErrorAction SilentlyContinue){throw 'A test port is already in use'}
+$initDb='C:\Program Files\PostgreSQL\17\bin\initdb.exe'
+if(Get-NetTCPConnection -State Listen -LocalPort 55439,58541,9223 -ErrorAction SilentlyContinue){throw 'A test port is already in use'}
 $qa=Join-Path $env:TEMP ('inventory-layout-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $qa | Out-Null
 Write-Output ('QA_ARTIFACTS='+$qa)
 $api=$null;$browser=$null;$started=$false;$result=1
 try {
+    # A fresh cluster avoids relying on old temporary files removed by Windows cleanup.
+    $cluster=Join-Path $qa 'postgres'
+    & $initDb -D $cluster -U inventory_test -A trust -E UTF8 --locale=C *> (Join-Path $qa 'initdb.log')
+    if($LASTEXITCODE -ne 0){throw 'Fresh disposable PostgreSQL initialization failed'}
     & $pgCtl -D $cluster -l (Join-Path $cluster 'server.log') -o '-h 127.0.0.1 -p 55439' -w start
     if($LASTEXITCODE -ne 0){throw 'Disposable test server failed to start'}
     $started=$true

@@ -174,7 +174,12 @@ function updateSaleTotal() {
     const total = state.cart.length ? state.cart.reduce((sum, item) => sum + kobo(item.unit_price) * BigInt(item.quantity || 0), 0n)
       : kobo($('#sale-price').value) * BigInt(quantity || '0');
     $('#sale-total').textContent = money(decimal(total));
+    $('#pos-shortcut-total').textContent=money(decimal(total));
   } catch { $('#sale-total').textContent = '—'; }
+  $('#pos-basket-shortcut').hidden=!state.cart.length;
+  $('#pos-shortcut-count').textContent='View basket ('+state.cart.reduce((sum,item)=>sum+Math.max(0,Number(item.quantity)||0),0)+')';
+  $$('[data-pos-payment]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.posPayment===field($('#sale-form'),'payment_method')));button.disabled=!state.user||!!readPending($('#sale-form'));});
+
 }
 function renderProducts() {
   renderCategoryButtons('#product-categories',state.productCategory,state.products,category=>{state.productCategory=category;renderProducts();});
@@ -301,7 +306,7 @@ function readPending(form) { const value = sessionStorage.getItem(pendingName(fo
 function lockForm(form, locked) {
   [...form.elements].forEach(input => { if (input.type !== 'submit') input.disabled = locked; });
   if (!locked) {
-    if (state.user.role === 'salesperson') form.querySelectorAll('.branch-choice').forEach(select => { select.disabled = true; });
+    if (state.user.role === 'salesperson') [...form.elements].filter(input=>input.matches('.branch-choice')).forEach(select => { select.disabled = true; });
   }
   if(form.id==='sale-form' && state.user) renderPosProducts();
 }
@@ -379,8 +384,10 @@ function renderCart() {
   table('#cart-table', ['Product', 'Qty', 'Unit price', 'Amount', ''], state.cart.map((item, index) => {
     const product = state.products.find(product => product.id === item.product_id);
     const quantity = node('input'); quantity.type = 'number'; quantity.min = '1'; quantity.max = '2147483647'; quantity.step = '1'; quantity.required = true; quantity.value = item.quantity;
+    quantity.inputMode='numeric';
     quantity.setAttribute('aria-label', `Quantity for ${productName(item.product_id)}`);
     const price = node('input'); price.type = 'number'; price.step = '0.01'; price.required = true; price.value = item.unit_price;
+    price.inputMode='decimal';
     price.setAttribute('aria-label', `Unit price for ${productName(item.product_id)}`);
     if (product?.selling_price != null) {
       price.max = product.selling_price;
@@ -396,10 +403,27 @@ function renderCart() {
       renderPosProducts();
     }
     quantity.addEventListener('input', changed); price.addEventListener('input', changed);
+    // Step buttons avoid opening the keyboard for the common one/two-bag sale.
+    const controls=node('div',null,'pos-quantity-controls');
+    for(const [label,step] of [['Decrease quantity',-1],['Increase quantity',1]]){
+      const button=node('button',step<0?'-':'+','secondary pos-quantity-step');button.type='button';
+      button.setAttribute('aria-label',`${label} for ${productName(item.product_id)}`);
+      button.addEventListener('click',()=>{
+        const next=Number(quantity.value)+step;
+        const branch=field(form,'branch_id');
+        const stock=state.posBranch===branch?state.posInventory.find(row=>row.product_id===item.product_id)?.quantity:undefined;
+        if(!Number.isInteger(next)||next<1||next>2147483647)return;
+        if(step>0&&stock!=null&&next>stock){notice('Not enough stock at this branch.',true);return;}
+        quantity.value=String(next);changed();
+      });
+      if(step<0)controls.append(button,quantity);else controls.append(button);
+    }
     const remove = node('button', '\u00d7', 'text-button'); remove.type = 'button'; remove.setAttribute('aria-label',`Remove ${productName(item.product_id)} from basket`);
     remove.addEventListener('click', () => { state.cart.splice(index, 1); renderCart(); });
-    return [product ? `${product.name} · ${product.base_unit}` : productName(item.product_id), quantity, price, amount, remove];
+    return [product ? `${product.name} · ${product.base_unit}` : productName(item.product_id), controls, price, amount, remove];
   }), 'Add products above. One purchase can contain up to 100 different products.');
+  // Labels stay attached to their cells when the handheld layout stacks each item.
+  $$('#cart-table tbody tr').forEach(row=>[...row.cells].forEach((cell,index)=>{cell.dataset.label=['Product','Quantity','Price per unit','Item total',''][index];}));
   updateSaleTotal();
   renderPosProducts();
 }
@@ -1210,3 +1234,16 @@ $('#pos-search').addEventListener('keydown',event=>{
 
 // Attach every handler before restoring the session or enabling manual sign-in.
 Offline.boot().then(token=>{if(token&&!savedSessionToken())saveSessionToken(token);return restoreSession();}).finally(() => { $('#login-form [type=submit]').disabled = false; });
+
+// Handheld shortcuts navigate within this sale; they never submit it.
+$('#pos-basket-shortcut').addEventListener('click',()=>{$('#pos-checkout').scrollIntoView({block:'start'});$('#pos-checkout').focus({preventScroll:true});});
+$('#pos-back-products').addEventListener('click',()=>{$('#pos-search').scrollIntoView({block:'center'});$('#pos-search').focus({preventScroll:true});});
+$$('[data-pos-payment]').forEach(button=>button.addEventListener('click',()=>{
+  const select=$('#sale-form').elements.payment_method;select.value=button.dataset.posPayment;
+  select.dispatchEvent(new Event('change',{bubbles:true}));updateSaleTotal();
+}));
+
+// Keep the floating shortcut out of the way once payment controls are on screen.
+if('IntersectionObserver' in window)new IntersectionObserver(entries=>{
+  document.body.dataset.checkoutVisible=String(entries[0].isIntersecting);
+},{threshold:0}).observe($('#pos-checkout'));

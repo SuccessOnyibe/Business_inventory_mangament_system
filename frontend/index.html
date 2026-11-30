@@ -70,6 +70,7 @@
 
       <!-- Keep the till, receipt and histories inside this section and main. -->
       <section id="view-sales" class="view" hidden>
+        <button id="pos-basket-shortcut" class="primary" type="button" hidden><span id="pos-shortcut-count">View basket</span><strong id="pos-shortcut-total"></strong></button>
         <div class="pos-layout">
           <div class="card pos-catalogue">
             <div class="card-heading">
@@ -85,10 +86,12 @@
                 0 items
               </span>
             </div>
+            <!-- The selector belongs to the checkout form, but comes before product search. -->
+            <label class="pos-branch-label">Sale branch<select name="branch_id" form="sale-form" class="branch-choice" required></select></label>
             <div class="pos-search-box">
               <label class="pos-search-label">
                 Search products or scan a barcode
-                <input id="pos-search" type="search" autocomplete="off" placeholder="Start typing a product name?" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pos-suggestions">
+                <input id="pos-search" type="search" autocomplete="off" placeholder="Type product name or scan barcode" inputmode="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pos-suggestions">
               </label>
               <div id="pos-suggestions" class="pos-suggestions" role="listbox" aria-label="Matching products" hidden></div>
             </div>
@@ -99,20 +102,14 @@
             <div id="pos-products" class="pos-product-grid">
             </div>
           </div>
-          <div class="card pos-checkout">
-            <h2>
-              Current sale
-            </h2>
+          <div class="card pos-checkout" id="pos-checkout" tabindex="-1">
+            <div class="card-heading"><h2>Basket &amp; payment</h2><button id="pos-back-products" class="secondary" type="button">Add more items</button></div>
             <p class="muted">
-              Choose a branch, add products to the basket, then complete the sale.
+              Check quantities, choose how the customer paid, then complete the sale.
             </p>
             <form id="sale-form" class="form-grid">
               <div class="checkout-fields">
-                <label>
-                  Branch
-                  <select name="branch_id" class="branch-choice" required>
-                  </select>
-                </label>
+
                 <details id="manual-sale-entry" class="manual-sale-entry full">
                   <summary>
                     Manual item / quantity / price
@@ -144,6 +141,11 @@
                 </div>
               </div>
               <div class="checkout-footer">
+                <div class="pos-payment-buttons" role="group" aria-label="Choose payment method">
+                  <button type="button" class="secondary" data-pos-payment="cash" aria-pressed="false">Cash</button>
+                  <button type="button" class="secondary" data-pos-payment="pos" aria-pressed="false">POS terminal</button>
+                  <button type="button" class="secondary" data-pos-payment="credit" aria-pressed="false">Credit</button>
+                </div>
                 <div class="checkout-payment-fields">
                   <label>
                     Payment method

@@ -111,13 +111,30 @@ try {
   } finally {
     await evaluate(`(() => {const {branch,...original}=window.orderOriginal;Object.assign(state,original);document.querySelector('#sale-form').elements.branch_id.value=branch;delete window.orderOriginal;fillChoices();render();})()`);
   }
+  // A small Android till must support the common path without a sideways basket.
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:720,deviceScaleFactor:1,mobile:true});
+  await navigate('sales');
+  await evaluate("(()=>{const input=document.querySelector('#sale-form').elements.branch_id;input.value='1';input.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await wait("state.posBranch==='1'");
+  await evaluate("document.querySelector('[data-add-product]').click()");
+  await evaluate("[...document.querySelectorAll('.pos-quantity-step')].find(button=>button.textContent==='+').click()");
+  assert.equal(await evaluate('state.cart[0].quantity'),2);
+  await evaluate("document.querySelector('[data-pos-payment=pos]').click()");
+  assert.equal(await evaluate("document.querySelector('#sale-form').elements.payment_method.value"),'pos');
+  assert.equal(await evaluate("document.querySelector('[data-pos-payment=pos]').getAttribute('aria-pressed')"),'true');
+  assert.equal(await evaluate("document.querySelector('#cart-table').scrollWidth<=document.querySelector('#cart-table').clientWidth"),true,'Handheld basket must fit');
+  assert.ok(await evaluate("[...document.querySelectorAll('.pos-quantity-step')].every(button=>button.getBoundingClientRect().height>=44)"),'Quantity controls must be touch sized');
+  if(process.env.UI_SCREENSHOT_PATH){const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(join(dirname(process.env.UI_SCREENSHOT_PATH),'handheld-pos.png'),Buffer.from(shot.data,'base64'));}
+  await evaluate("(()=>{state.cart=[];document.querySelector('#sale-form').reset();renderCart();})()");
+  console.log('PASS: handheld quantity steps, one-tap POS payment, touch targets and basket fit.');
   const views=['offline','receiving','products','accounts','credit','transfers','reports','inventory','adjustments','reconciliations','customers','sales'];
   const cases=[
     {name:'desktop',width:1440,height:900,scale:1},
     {name:'zoom150',width:1280,height:552,scale:1.5},
     {name:'zoom200',width:960,height:414,scale:2},
     {name:'tablet',width:720,height:750,scale:1},
-    {name:'mobile',width:390,height:844,scale:1}
+    {name:'mobile',width:390,height:844,scale:1},
+    {name:'handheld',width:320,height:640,scale:1}
   ];
   for(const size of cases) {
     await send('Emulation.setDeviceMetricsOverride',{width:size.width,height:size.height,deviceScaleFactor:size.scale,mobile:false});

@@ -1,7 +1,7 @@
 /* Cache public app files only: authenticated APIs and receipts never enter Cache Storage. */
 'use strict';
 // Bump this version whenever a cached app file changes in a later release.
-const VERSION='festy-shell-1';
+const VERSION='festy-shell-2';
 const ASSETS=['./','./index.html','./style.css','./offline-store.js','./offline.js','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const URLS=ASSETS.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'}))))));

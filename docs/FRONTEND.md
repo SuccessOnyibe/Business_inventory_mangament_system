@@ -189,3 +189,21 @@ using their assigned branch. No schema change is required for this workflow.
 The installable PWA supports prepared-branch stock/catalogue/customer viewing and
 Cash/POS/credit sales saved on the designated branch device. Read [OFFLINE_PWA.md](OFFLINE_PWA.md)
 for preparation, session expiry, sync/review, recovery and reporting-date behavior.
+
+
+## Handheld Android point of sale
+
+On small screens the sale branch appears above product search. Search or scan,
+tap Add to basket, then use View basket to jump to payment. Items stack without
+sideways scrolling, with large minus/plus quantity buttons and a numeric quantity
+field for larger bag counts. Prices remain editable within existing discount rules.
+Cash, POS terminal and Credit buttons select the existing payment method; they do
+not submit the sale. Check the basket, select payment and tap Complete sale.
+Add more items returns to search. The basket shortcut hides while checkout is on
+screen. Existing offline queue, retry keys and server permissions are unchanged.
+POS terminal still means the terminal has independently confirmed payment; this
+change does not integrate card authorization or a built-in printer SDK.
+
+The layout suite also checks 320px handheld screens, touch-sized quantity controls
+and one-tap payment selection. Its runner now creates a fresh temporary PostgreSQL
+cluster each time; it never depends on old Windows temporary database files.

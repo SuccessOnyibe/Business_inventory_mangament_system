@@ -165,11 +165,11 @@ try {
   assert.equal(await evaluate('state.cart[0].quantity'),1);
   await evaluate("document.querySelector('#pos-products [data-add-product=\"1\"]').click()");
   assert.equal(await evaluate('state.cart[0].quantity'),2);
-  await evaluate("document.querySelector('#cart-table button').click()");
+  await evaluate("document.querySelector('#cart-table .text-button').click()");
   await evaluate("document.querySelector('#pos-categories [data-category=vet]').click()");
   await evaluate("(() => {const input=document.querySelector('#pos-search');input.value='0012345678905';input.dispatchEvent(new Event('input'));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));})()");
   assert.equal(await evaluate('state.cart[0].product_id'),newProductId);
-  await evaluate("document.querySelector('#cart-table button').click()");
+  await evaluate("document.querySelector('#cart-table .text-button').click()");
   await evaluate("document.querySelector('#pos-categories [data-category=all]').click()");
 
   await navigate('accounts');
