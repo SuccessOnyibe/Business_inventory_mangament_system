@@ -78,7 +78,7 @@ try {
   await navigate('offline');await evaluate("document.querySelector('#offline-branch').value='1';document.querySelector('#prepare-offline').click()");
   await wait("document.querySelector('#notice').textContent.includes('Device prepared') && navigator.serviceWorker.controller");
   const keys=await evaluate("(await Promise.all((await caches.keys()).map(async key=>(await (await caches.open(key)).keys()).map(row=>new URL(row.url).pathname)))).flat()");
-  assert.equal(keys.length,9);assert.ok(keys.every(path=>path.startsWith('/app/')),'No authenticated API responses in static cache');
+  assert.equal(keys.length,10);assert.ok(keys.every(path=>path.startsWith('/app/')),'No authenticated API responses in static cache');
   assert.equal((await (await fetch(base+'/app/manifest.webmanifest')).json()).display,'standalone');
   await evaluate("(async()=>{state.filter='2';await refresh()})()");
   assert.ok((await evaluate('state.inventory')).every(row=>row.branch_id===2),'Preparing a branch must preserve an online branch filter');

@@ -12,6 +12,7 @@
   <script src="./offline-store.js" defer></script>
   <script src="./offline.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./barcode-scanner.js" defer></script>
 </head>
 <body>
   <section id="login-screen" class="login-layout">
@@ -49,6 +50,7 @@
           <p class="muted">Choose where the goods arrived, select the product, then enter how many arrived. Only that branch's stock will increase.</p>
           <form id="receipt-form" class="form-grid receiving-form">
             <label>1. Branch receiving the goods<select name="branch_id" class="branch-choice" required></select></label>
+            <div class="full"><label>Scan delivered product<input id="receipt-barcode" type="text" autocomplete="off" maxlength="64" placeholder="Scan or enter barcode"></label><button type="button" class="secondary scan-button" data-scan="receiving">Scan barcode</button><button type="button" class="secondary" id="find-receipt-barcode">Find product</button></div>
             <label>2. Product delivered<select name="product_id" class="active-product-choice" required></select></label>
             <div><button id="new-receiving-product" type="button" class="secondary">Product not in the list? Create it here</button></div>
             <label><span id="receipt-quantity-label">3. Quantity to add</span><input name="quantity" type="number" min="1" max="2147483647" step="1" required></label>
@@ -93,6 +95,7 @@
                 Search products or scan a barcode
                 <input id="pos-search" type="search" autocomplete="off" placeholder="Type product name or scan barcode" inputmode="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pos-suggestions">
               </label>
+              <button type="button" class="secondary scan-button" data-scan="sales">Scan barcode</button>
               <div id="pos-suggestions" class="pos-suggestions" role="listbox" aria-label="Matching products" hidden></div>
             </div>
             <div id="pos-categories" class="category-tabs" role="group" aria-label="Checkout categories">
@@ -333,7 +336,7 @@
       </section>
 
       <section id="view-products" class="view" hidden>
-        <div class="split manager-only"><div class="card"><h2>Create a new product</h2><p class="muted">Save its name, category and price here. Add the delivered quantity using Add stock.</p><div id="product-receiving-context" class="hint" hidden><p id="product-receiving-text"></p><button id="cancel-product-receiving" class="secondary" type="button">Back to adding stock</button></div><form id="product-form" class="form-grid"><label class="full">Product name<input name="name" required maxlength="150"></label><label>Category<select name="category" class="category-choice" required><option value="">Choose category</option><option value="Feed">Feeds</option><option value="Medicine">Veterinary medication</option><option value="Equipment">Poultry equipment</option><option value="Other">Other products</option></select></label><label>Barcode (optional)<input name="barcode" maxlength="64" placeholder="Scan or enter printed code" autocomplete="off"></label><label>Base unit<input name="base_unit" required maxlength="30" placeholder="bag, vial, sachet, piece"></label><label>Selling price (₦)<input name="selling_price" type="number" min="0.01" step="0.01" required></label><label class="admin-only">Maximum discount (%)<input name="max_discount_percent" type="number" min="0" max="100" step="0.01" value="0" required></label><div class="form-actions"><button class="primary" type="submit">Save product details</button></div></form><div id="created-product-next" class="hint" hidden><p>Product details saved. Ready to enter its delivered quantity?</p><button id="stock-created-product" type="button" class="secondary">Add stock for this product</button></div></div>
+        <div class="split manager-only"><div class="card"><h2>Create a new product</h2><p class="muted">Save its name, category and price here. Add the delivered quantity using Add stock.</p><div id="product-receiving-context" class="hint" hidden><p id="product-receiving-text"></p><button id="cancel-product-receiving" class="secondary" type="button">Back to adding stock</button></div><form id="product-form" class="form-grid"><label class="full">Product name<input name="name" required maxlength="150"></label><label>Category<select name="category" class="category-choice" required><option value="">Choose category</option><option value="Feed">Feeds</option><option value="Medicine">Veterinary medication</option><option value="Equipment">Poultry equipment</option><option value="Other">Other products</option></select></label><label>Barcode (optional)<input name="barcode" maxlength="64" placeholder="Scan or enter printed code" autocomplete="off"><button type="button" class="secondary scan-button" data-scan="product">Scan barcode</button></label><label>Base unit<input name="base_unit" required maxlength="30" placeholder="bag, vial, sachet, piece"></label><label>Selling price (₦)<input name="selling_price" type="number" min="0.01" step="0.01" required></label><label class="admin-only">Maximum discount (%)<input name="max_discount_percent" type="number" min="0" max="100" step="0.01" value="0" required></label><div class="form-actions"><button class="primary" type="submit">Save product details</button></div></form><div id="created-product-next" class="hint" hidden><p>Product details saved. Ready to enter its delivered quantity?</p><button id="stock-created-product" type="button" class="secondary">Add stock for this product</button></div></div>
         <div class="card">
           <h2>Edit product</h2>
           <p class="muted">Choose a product to load its name, category, price and barcode.</p>
@@ -341,7 +344,7 @@
             <label class="full">Product to edit<select name="product_id" id="edit-product" required></select></label>
             <label class="full">Product name<input name="name" required maxlength="150"></label>
             <label>Category<select name="category" class="category-choice" required></select></label>
-            <label>Barcode (optional)<input name="barcode" maxlength="64" placeholder="Scan or enter printed code" autocomplete="off"></label>
+            <label>Barcode (optional)<input name="barcode" maxlength="64" placeholder="Scan or enter printed code" autocomplete="off"><button type="button" class="secondary scan-button" data-scan="product">Scan barcode</button></label>
             <label>Base unit<input name="base_unit" required maxlength="30"></label>
             <label>Selling price (NGN)<input name="selling_price" type="number" min="0.01" step="0.01"></label>
             <label class="admin-only">Maximum discount (%)<input name="max_discount_percent" type="number" min="0" max="100" step="0.01" value="0" required></label>
@@ -372,5 +375,6 @@
     </main>
   </div>
   <section id="print-receipt" hidden aria-label="Printable sales receipt"><div id="receipt-paper"></div></section>
+<dialog id="barcode-dialog" aria-labelledby="barcode-title"><h2 id="barcode-title">Scan a product barcode</h2><p>Point the rear camera at the printed barcode. One scan is read at a time.</p><video id="barcode-video" muted playsinline autoplay></video><p id="barcode-status" role="status">Starting camera...</p><button id="barcode-close" class="secondary" type="button">Close scanner</button></dialog>
 </body>
 </html>

@@ -78,6 +78,7 @@ function saveSessionToken(token, expiresAt) {
   try { sessionStorage.setItem(SESSION_KEY, token); if(expiresAt)sessionStorage.setItem(SESSION_EXPIRY_KEY,String(expiresAt)); } catch { /* Memory-only login still works. */ }
 }
 function showLogin(clearSavedSession = true) {
+  window.BarcodeScan?.close();
   if(clearSavedSession) { Offline.signOut().catch(()=>{}); try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_EXPIRY_KEY); } catch { /* Storage can be blocked. */ } }
   state.token = null; state.user = null; state.offline=false;document.body.dataset.offline='false';hidePosSuggestions();
   $('#offline-sales').replaceChildren();

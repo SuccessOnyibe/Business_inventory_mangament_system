@@ -63,3 +63,5 @@ body[data-offline="true"] #inventory-table button,body[data-offline="true"] #pro
 body[data-checkout-visible="true"] #pos-basket-shortcut{display:none}
 
 @media(max-width:600px){.pos-suggestions{max-height:min(280px,40dvh)}}
+
+.scan-button{min-height:48px;margin-top:8px}#barcode-dialog{width:min(94vw,480px);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--ink)}#barcode-dialog::backdrop{background:#0009}#barcode-video{display:block;width:100%;max-height:50dvh;background:#111;border-radius:8px;object-fit:contain}#barcode-close{min-height:48px;width:100%}#barcode-status{margin:14px 0;line-height:1.5}

@@ -207,3 +207,30 @@ change does not integrate card authorization or a built-in printer SDK.
 The layout suite also checks 320px handheld screens, touch-sized quantity controls
 and one-tap payment selection. Its runner now creates a fresh temporary PostgreSQL
 cluster each time; it never depends on old Windows temporary database files.
+
+
+## Visible camera barcode scanning
+
+Scan barcode buttons are available in Sales, Add stock, and the create/edit product
+barcode fields. They open a rear-camera preview after the user permits camera
+access. Frames are decoded on the device with BarcodeDetector; no images are
+uploaded and no scanning library is downloaded at runtime. This also works offline
+on a prepared device when its browser supports camera barcode decoding.
+
+Product scans fill the barcode field; save the product separately to assign it.
+Sales scans add one unit of the exact active barcode match at the selected branch.
+Each camera session stops after one successful reading to avoid duplicate additions.
+Receiving scans select the product only: choose the branch, enter the delivered
+quantity, and confirm Add stock to branch. A hardware scanner can also type into
+Scan delivered product and send Enter, or use Find product.
+
+Camera decoding requires HTTPS/localhost, camera permission and a browser exposing
+BarcodeDetector with a supported product format. Unsupported browsers, missing
+cameras and denied permissions show an explanation. Keyboard-mode hardware scanners
+and manual entry remain available. Closing, hiding the app or signing out releases
+the camera; a late permission grant after cancellation is also cleaned up. These
+buttons do not invoke a vendor-specific built-in laser scanner SDK.
+
+The scanner browser suite simulates the camera and decoder to verify routing,
+leading zeros, single-read behavior, denied access and cleanup without using a real
+camera or business data. A real barcode should still be tested on the actual POS.
