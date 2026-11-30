@@ -171,3 +171,19 @@ passed using disposable PostgreSQL databases; all 60 page/viewport combinations
 and three public-shell/markup tests passed. Public deployment checks confirmed
 matching assets, database readiness and offline shell reload without signing in
 or writing business data. Deployment metadata is in deployment/render-staging.json.
+
+
+## Handheld Android POS (2026-11-30)
+
+Deployed source 8cf5ae0 to the existing Free staging service. Branch selection now
+precedes product search. Small screens use compact product rows, stacked basket
+items, large quantity steps and quick payment buttons, plus basket/search shortcuts.
+Discount, credit, permission, idempotency and offline-sync behavior remain intact.
+The PWA shell is version 2 so prepared devices can load the update explicitly.
+
+Validated 72 screen/viewport combinations (including 320px handheld), touch controls,
+normal online workflows, offline Cash/POS/credit sales and recovery, and three
+public-shell/markup tests. Test runners now create fresh temporary PostgreSQL
+clusters instead of relying on an old temporary cluster. Public live checks verified
+matching deployed assets, the PWA update and offline shell reload. No live business
+transactions were created during validation.
