@@ -187,3 +187,20 @@ public-shell/markup tests. Test runners now create fresh temporary PostgreSQL
 clusters instead of relying on an old temporary cluster. Public live checks verified
 matching deployed assets, the PWA update and offline shell reload. No live business
 transactions were created during validation.
+
+
+## Camera barcode scan buttons (2026-11-30)
+
+Deployed fca29bd to Free staging. Sales, stock receiving and product barcode fields
+now offer Scan barcode with a native camera preview. Product captures require a
+separate save; receiving captures select a product without adding stock. Camera
+sessions stop after one decode, close/cancel, backgrounding or sign-out, including
+late permission grants. Unsupported browsers and denied access show instructions.
+Hardware scanner Enter does not auto-submit product edits. Shell cache version 3
+includes the new local scanner script for offline availability.
+
+Simulated camera/decoder interaction tests, offline recovery tests, 72 responsive
+layout cases and three public-shell tests passed. Live checks confirmed matching
+assets, PWA upgrade and offline shell reload without camera use or business writes.
+Physical barcode decoding still needs a real-label test on the actual POS browser;
+this does not add a vendor-specific laser-scanner or printer SDK integration.
