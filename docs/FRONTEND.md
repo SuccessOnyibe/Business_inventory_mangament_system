@@ -252,3 +252,19 @@ feed photo pixels through the automatic loop while the native reader returns no
 results. Camera hardware remains simulated; test the DT2's physical camera/labels
 on the device after updating. Decoder images and expected values are in
 backend/tests/fixtures/barcodes, with upstream provenance.
+
+
+## Navigation on a handheld device
+
+At widths up to 720px, Sales, Stock, Customers and Menu stay at the bottom on every
+screen. All tasks at the top opens the same searchable task menu. The menu reuses
+the desktop navigation's roles and offline restrictions: it does not add permissions.
+Tap a task to open it and close the menu; tap Close or use the browser's Escape
+key to leave the menu. Signing out closes it and clears the previous account's UI.
+
+Forms become single-column, controls use touch-sized targets and numeric/text
+fields use readable 16px text. Business record tables become labelled cards on
+handhelds; all field values/actions remain available. The sales basket keeps its
+special quantity controls and its shortcut sits above the bottom navigation.
+Desktop navigation and table comparisons remain available at larger widths.
+The login screen uses a compact brand header rather than a long introductory panel.

@@ -84,6 +84,11 @@ try {
   assert.ok((await evaluate('state.inventory')).every(row=>row.branch_id===2),'Preparing a branch must preserve an online branch filter');
   await evaluate("(async()=>{state.filter='';await refresh()})()");
   await network(true);await wait('state.offline && state.inventory.length>0');
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:720,deviceScaleFactor:1,mobile:true});
+  await evaluate("document.querySelector('.handheld-nav [data-open-menu]').click()");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#handheld-tasks [data-view]')].filter(button=>button.getClientRects().length).map(button=>button.dataset.view).sort()"),['customers','inventory','offline','products','sales'],'Offline menu must hide online-only tasks');
+  await evaluate("document.querySelector('#handheld-tasks [data-view=sales]').click()");
+
   await sale(2);await wait("state.cart.length===0 && document.querySelector('#connection-status').textContent.includes('1 sale(s)')");
   let savedRows=await records();assert.equal(savedRows[0].status,'pending');assert.ok(savedRows[0].body.notes.includes(savedRows[0].key));
   assert.ok(await evaluate("document.querySelector('#sale-receipt').textContent.includes('PROVISIONAL')"));

@@ -52,14 +52,14 @@ function badge(text, style = '') { return node('span', text, `badge ${style}`); 
 function table(target, headers, rows, empty = 'No records to show yet.') {
   const host = $(target);
   host.replaceChildren();
-  const result = node('table');
+  const result = node('table',null,target==='#cart-table'?'cart-grid':'record-table');
   const head = node('tr');
   headers.forEach(value => head.append(node('th', value)));
   const thead = node('thead'); thead.append(head); result.append(thead);
   const body = node('tbody');
   rows.forEach(values => {
     const row = node('tr');
-    values.forEach(value => { const cell = node('td'); cell.append(value instanceof Node ? value : document.createTextNode(String(value ?? '—'))); row.append(cell); });
+    values.forEach((value,index) => { const cell = node('td');cell.dataset.label=headers[index]||'Details'; cell.append(value instanceof Node ? value : document.createTextNode(String(value ?? '—'))); row.append(cell); });
     body.append(row);
   });
   result.append(body); host.append(result);
@@ -79,6 +79,7 @@ function saveSessionToken(token, expiresAt) {
 }
 function showLogin(clearSavedSession = true) {
   window.BarcodeScan?.close();
+  $('#navigation-dialog')?.close();
   if(clearSavedSession) { Offline.signOut().catch(()=>{}); try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_EXPIRY_KEY); } catch { /* Storage can be blocked. */ } }
   state.token = null; state.user = null; state.offline=false;document.body.dataset.offline='false';hidePosSuggestions();
   $('#offline-sales').replaceChildren();
@@ -290,7 +291,9 @@ function showView(view) {
   if(state.offline && !['inventory','sales','products','customers','offline'].includes(view)){notice('This screen needs an internet connection.',true);return;}
   if (view === 'accounts' && state.user.role !== 'admin') return;
   if (['reports','receiving'].includes(view) && !manager()) return;
+  $('#navigation-dialog').close();
   state.view = view; document.body.dataset.view=view;
+  $$('.handheld-nav [data-view]').forEach(button=>{if(button.dataset.view===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
   $$('.view').forEach(section => { section.hidden = section.id !== `view-${view}`; });
   $$('.nav-item').forEach(button => button.classList.toggle('selected', button.dataset.view === view));
   $('#page-title').textContent = titles[view][0]; $('#page-subtitle').textContent = titles[view][1];
@@ -1248,3 +1251,29 @@ $$('[data-pos-payment]').forEach(button=>button.addEventListener('click',()=>{
 if('IntersectionObserver' in window)new IntersectionObserver(entries=>{
   document.body.dataset.checkoutVisible=String(entries[0].isIntersecting);
 },{threshold:0}).observe($('#pos-checkout'));
+
+// Reuse the real navigation buttons so roles, offline limits and workflows stay identical.
+const handheldDialog=$('#navigation-dialog');
+for(const original of $$('.sidebar nav [data-view]')){
+  const shortcut=original.cloneNode(true);shortcut.type='button';
+  shortcut.addEventListener('click',()=>{original.click();handheldDialog.close();});
+  $('#handheld-tasks').append(shortcut);
+}
+function filterHandheldTasks(){
+  const search=$('#navigation-search').value.trim().toLowerCase();
+  $$('#handheld-tasks button').forEach(button=>{button.hidden=!button.textContent.toLowerCase().includes(search);});
+  $('#navigation-empty').hidden=$$('#handheld-tasks button').some(button=>button.getClientRects().length>0);
+}
+$$('[data-open-menu]').forEach(button=>button.addEventListener('click',()=>{
+  $('#navigation-search').value='';$$('#handheld-tasks button').forEach(item=>{item.hidden=false;});
+  handheldDialog.showModal();filterHandheldTasks();$('#close-navigation').focus();
+}));
+$('#close-navigation').addEventListener('click',()=>handheldDialog.close());
+$('#navigation-search').addEventListener('input',filterHandheldTasks);
+
+// Tapping the dimmed area closes the task menu without leaving the app.
+handheldDialog.addEventListener('click',event=>{
+  if(event.target!==handheldDialog)return;
+  const box=handheldDialog.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)handheldDialog.close();
+});

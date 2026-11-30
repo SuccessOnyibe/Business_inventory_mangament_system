@@ -60,6 +60,19 @@ try {
   await send('Page.navigate', { url: base + '/app/' });
   await wait("document.querySelector('#login-form') !== null");
   await login('ui_admin');
+  // Use the actual handheld controls, rather than clicking the hidden desktop sidebar.
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:720,deviceScaleFactor:1,mobile:true});
+  await evaluate("document.querySelector('.handheld-nav [data-open-menu]').click()");
+  await wait("document.querySelector('#navigation-dialog').open");
+  assert.equal(await evaluate("document.querySelector('#handheld-tasks [data-view=accounts]').getClientRects().length>0"),true);
+  await evaluate("(()=>{const input=document.querySelector('#navigation-search');input.value='transfer';input.dispatchEvent(new Event('input'))})()");
+  assert.equal(await evaluate("[...document.querySelectorAll('#handheld-tasks button')].filter(button=>button.getClientRects().length).length"),1);
+  await evaluate("document.querySelector('#handheld-tasks [data-view=transfers]').click()");
+  await wait("state.view==='transfers' && !document.querySelector('#navigation-dialog').open");
+  await evaluate("document.querySelector('.handheld-nav [data-view=sales]').click()");
+  assert.equal(await evaluate("document.querySelector('.handheld-nav [data-view=sales]').getAttribute('aria-current')"),'page');
+  await evaluate("document.querySelector('.handheld-nav [data-view=inventory]').click()");
+  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   const originalSession = await evaluate('state.token');
   async function reloadSignedIn() {
     await evaluate('window.beforeSessionReload = true');

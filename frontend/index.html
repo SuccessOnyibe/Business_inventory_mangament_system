@@ -22,6 +22,8 @@
   </section>
 
   <div id="workspace" class="workspace" hidden>
+    <div class="handheld-header"><strong>FESTY AGRIC SERVICES</strong><button type="button" class="secondary" data-open-menu>All tasks</button></div>
+    <nav class="handheld-nav" aria-label="Quick navigation"><button type="button" data-view="sales">Sales</button><button type="button" data-view="inventory">Stock</button><button type="button" data-view="customers">Customers</button><button type="button" data-open-menu>Menu</button></nav>
     <aside class="sidebar"><div class="brand"><span class="brand-mark">FA</span><span>FESTY AGRIC<br>SERVICES</span></div><p class="nav-caption">WORKSPACE</p><nav aria-label="Main navigation"><button data-view="inventory" class="nav-item selected">Inventory</button><button data-view="receiving" class="nav-item manager-only">Add stock</button><button data-view="products" class="nav-item">Manage products</button><button data-view="sales" class="nav-item">Sales</button><button data-view="offline" class="nav-item">Device &amp; sync</button><button data-view="adjustments" class="nav-item">Stock adjustments</button><button data-view="reports" class="nav-item manager-only">Reports &amp; CSV</button><button data-view="reconciliations" class="nav-item">Daily reconciliation</button><button data-view="transfers" class="nav-item">Transfers</button><button data-view="credit" class="nav-item">Customer credit</button><button data-view="customers" class="nav-item">Customers</button><button data-view="accounts" class="nav-item admin-only">Accounts</button></nav><div class="sidebar-footer"><span class="live-dot"></span> Stock &amp; sales workspace<p>All dates shown in Lagos time</p></div></aside>
     <main class="main">
       <header class="topbar"><span id="today"></span><div class="account-menu"><span id="profile"></span><button id="logout" class="text-button">Sign out</button></div></header>
@@ -376,6 +378,7 @@
     </main>
   </div>
   <section id="print-receipt" hidden aria-label="Printable sales receipt"><div id="receipt-paper"></div></section>
+<dialog id="navigation-dialog" aria-labelledby="navigation-title"><div class="card-heading"><h2 id="navigation-title">Choose a task</h2><button id="close-navigation" type="button" class="secondary">Close</button></div><label>Find a task<input id="navigation-search" type="search" placeholder="Sales, transfers, products..." autocomplete="off"></label><nav id="handheld-tasks" aria-label="All workspace tasks"></nav><p id="navigation-empty" hidden>No matching tasks.</p></dialog>
 <dialog id="barcode-dialog" aria-labelledby="barcode-title"><h2 id="barcode-title">Scan a product barcode</h2><p>Point the rear camera at the printed barcode. One scan is read at a time.</p><label id="barcode-camera-label" hidden>Camera<select id="barcode-camera"></select></label><button id="barcode-light" type="button" class="secondary" hidden>Turn light on</button><video id="barcode-video" muted playsinline autoplay></video><p id="barcode-status" role="status">Starting camera...</p><button id="barcode-close" class="secondary" type="button">Close scanner</button></dialog>
 </body>
 </html>
