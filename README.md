@@ -22,7 +22,9 @@ a family-owned veterinary and poultry supply business.
 
 ## Status
 
-Locally tested first-release candidate. Remote hosting and owner business acceptance remain pending.
+The first-release candidate has a [sign-in-protected Render staging deployment](https://festy-agric-staging.onrender.com/app/) backed by a separate Neon sample database. The [release notes](docs/RELEASE_STATUS.md) document staging deployments and verification. Production rollout and owner acceptance are pending.
+
+For a demonstration, arrange a screen share with the maintainer using sample data. Staging accounts are managed privately.
 
 ## Run locally
 
