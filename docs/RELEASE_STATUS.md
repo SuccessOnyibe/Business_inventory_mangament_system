@@ -243,3 +243,29 @@ Validated 72 page/viewport combinations, actual handheld menu/filter navigation,
 existing online workflow/permission checks, offline menu restrictions and offline
 sales recovery, plus three shell/markup checks. Public deployment verification
 confirmed matching HTML/CSS/scripts, PWA upgrade and offline shell reload.
+
+
+## Customer credit and overdue payments (2026-12-16)
+
+Deployed source commit 9d9d342efe23fe3130ce44c8b750fbec384666a5 with a clean
+build: dep-dchfcnbl550s73f5uqsg. Customer credit now starts with name/phone
+search, shows full customer balances and all unpaid invoices, and opens the
+repayment form after Repay is chosen. Payment history is collapsible.
+
+New credit sales ask for a due date. Managers/Admins can add/change dates on
+unpaid invoices with version checks and an audit trail. Branch-scoped in-app
+alerts use Lagos dates and actual remaining debts. Alerts require the signed-in
+online app; there is no SMS/email or closed-app notification delivery. Existing
+invoices need a Manager to set a date before they can become overdue.
+
+183 backend checks passed, including concurrent payments and invoices beyond
+the history page. Fresh browser workflow checks, offline sale/replay tests, three
+markup/static tests and 72 layout/viewport checks passed. The additive migration
+was validated on a separate Neon branch and then applied to festy_staging,
+without changing existing inventory, invoices or repayments. No business
+transactions were used for live testing.
+
+Public live verification confirmed readiness and matching deployed text assets
+(normalizing UTF-8 BOM/line endings). An isolated Chrome session verified the
+new controls, the 11-file festy-shell-6 cache and offline public-shell reload.
+Auto-deploy remains disabled and the service remains on the Free plan.
