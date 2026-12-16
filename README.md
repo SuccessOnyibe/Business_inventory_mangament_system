@@ -9,6 +9,10 @@ When a branch receives goods, the FastAPI backend updates the branch’s stock b
 
 [Open the sign-in-protected staging app](https://festy-agric-staging.onrender.com/app/).
 
+![Mobile inventory screen showing branch filters, stock counts, and the Add stock to a branch button](https://raw.githubusercontent.com/SuccessOnyibe/Portfolio/main/inventory-mobile.png)
+
+*Mobile inventory preview using sample data.*
+
 ## Features
 
 - Multi-branch inventory tracking
