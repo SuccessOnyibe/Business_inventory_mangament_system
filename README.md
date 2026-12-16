@@ -19,6 +19,7 @@ When a branch receives goods, the FastAPI backend updates the branch’s stock b
 - Product management
 - Stock receiving and transfers
 - Sales recording
+- [Supermarket-style thermal receipts (58 mm / 80 mm)](docs/RECEIPT_PRINTING.md)
 - Retail inventory management
 - Financial reconciliation
 - Reporting

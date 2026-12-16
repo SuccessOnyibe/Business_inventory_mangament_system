@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <script src="./offline-store.js" defer></script>
   <script src="./offline.js" defer></script>
+  <script src="./vendor/jsbarcode-code128-3.12.1.min.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./vendor/zxing-0.23.0.min.js" defer></script>
   <script src="./barcode-scanner.js" defer></script>
@@ -215,6 +216,8 @@
               Your saved receipt will appear here, including items, payment method, and date.
             </p>
           </div>
+          <label class="receipt-print-choice">Printer paper<select id="receipt-paper-size"><option value="58">58 mm / small POS</option><option value="80">80 mm / wide receipt</option></select></label>
+          <p class="hint">Choose the same paper size in your printer settings. Turn off browser headers and footers.</p>
           <button id="print-latest" type="button" class="secondary" disabled>
             Print receipt
           </button>

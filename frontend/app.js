@@ -459,29 +459,34 @@ function addCartItem() {
 }
 
 function receiptContent(receipt) {
-  const container = node('div', null, 'receipt-content');
+  const container = node('div', null, 'receipt-content thermal-receipt');
   const correction = receipt.receipt_type === 'correction';
   if(receipt.receipt_type==='offline')container.append(node('p','PROVISIONAL - AWAITING SYNC. Not a server-confirmed receipt.','error'));
   const repayment = receipt.receipt_type === 'repayment';
-  container.append(node('h2', 'FESTY AGRIC SERVICES'), node('p', `${repayment ? 'Credit repayment / reversal' : correction ? 'Refund / reversal' : 'Sales receipt'} · ${receipt.receipt_number}`, 'small'));
+  // Keep the brand monochrome so ordinary thermal printers reproduce it clearly.
+  const heading=node('header',null,'receipt-heading');
+  heading.append(node('div','FA','receipt-logo'),node('h2','FESTY AGRIC SERVICES'),node('p','Old Lagos-Asaba Road'),node('p','07033601647 / 08131167925'),node('p',receipt.branch_name||'','receipt-branch'));
+  heading.append(node('p',`${repayment ? 'Credit repayment / reversal' : correction ? 'Refund / reversal' : receipt.payment_method==='credit' ? 'Credit sales invoice' : 'Sales receipt'} / ${receipt.receipt_number}`,'receipt-reference'));
+  container.append(heading);
   if (correction) container.append(node('p', `Original receipt: ${receipt.original_receipt_number} · ${receipt.kind}`, 'small'));
   else if (receipt.status && receipt.status !== 'completed') container.append(badge(receipt.status.replaceAll('_', ' '), 'amber'));
-  const list = node('dl');
-  for (const [label, value] of [['Branch', receipt.branch_name], [correction ? 'Approved by' : 'Salesperson', receipt.salesperson_name],
+  const list = node('dl',null,'receipt-meta');
+  for (const [label, value] of [[correction ? 'Approved by' : 'Cashier', receipt.salesperson_name],
     ['Recorded · WAT', date(receipt.created_at)], ['Customer', receipt.customer_name || (repayment ? 'See linked credit invoice' : 'Walk-in customer')],
     [correction ? 'Refund / reversal' : 'Payment', paymentName(receipt.payment_method)]]) list.append(node('dt', label), node('dd', value));
   container.append(list);
   const grid = node('table', null, 'receipt-table'); const head = node('tr');
-  for (const title of ['Product', 'Qty', 'Price', 'Amount']) head.append(node('th', title));
+  for (const title of ['Qty', 'Item', 'Price', 'Amount']) head.append(node('th', title));
   const thead = node('thead'); thead.append(head); grid.append(thead);
   const tbody = node('tbody');
   for (const item of receipt.items) {
     const row = node('tr');
-    for (const value of [item.product_name + (correction ? item.restock ? ' (restocked)' : ' (not restocked)' : ''), `${item.quantity} ${item.base_unit}`, money(item.unit_price), money(item.total_amount)]) row.append(node('td', value));
+    for (const value of [String(item.quantity), item.product_name + (item.base_unit ? ` (${item.base_unit})` : '') + (correction ? item.restock ? ' (restocked)' : ' (not restocked)' : ''), money(item.unit_price).replace(/\u20a6/g,''), money(item.total_amount).replace(/\u20a6/g,'')]) row.append(node('td', value));
     tbody.append(row);
   }
-  grid.append(tbody); const wrap = node('div', null, 'table-wrap'); wrap.append(grid); container.append(wrap);
-  const total = node('div', null, 'sale-total'); total.append(node('span', repayment ? 'Collection / reversal amount' : correction ? 'Correction value' : receipt.payment_method === 'credit' ? 'Original credit sale' : 'Original total paid'), node('strong', money(receipt.total_amount))); container.append(total);
+  grid.append(tbody); const wrap = node('div', null, 'receipt-items'); wrap.append(grid); if(receipt.items.length)container.append(wrap);
+  if(!repayment && !correction){const subtotal=node('div',null,'receipt-subtotal');subtotal.append(node('span','Subtotal'),node('span',money(receipt.total_amount)));container.append(subtotal);}
+  const total = node('div', null, 'sale-total'); total.append(node('span', repayment ? 'Collection / reversal amount' : correction ? 'Correction value' : receipt.payment_method === 'credit' ? 'Original credit sale' : 'RECEIPT TOTAL'), node('strong', money(receipt.total_amount))); container.append(total);
   if (!correction && receipt.corrections?.length) {
     const net = node('dl');
     net.append(node('dt', 'Refunded / reversed'), node('dd', money(receipt.refunded_total)), node('dt', 'Net amount'), node('dd', money(receipt.net_total)));
@@ -497,6 +502,22 @@ function receiptContent(receipt) {
   }
   if (correction) container.append(node('p', `Cash/POS refund: ${money(receipt.refund_total)} / Debt reduction: ${money(receipt.debt_reduction || '0')}`, 'small'));
   if (receipt.notes) container.append(node('p', receipt.notes, 'small'));
+  const footer=node('footer',null,'receipt-footer');
+  footer.append(node('p','All amounts in NGN'),node('p','Thank you for shopping with us!'));
+  // Only confirmed receipt references get a barcode; provisional offline IDs
+  // must remain visibly provisional until the server confirms the sale.
+  if(receipt.receipt_type!=='offline' && /^[A-Z0-9-]{1,32}$/.test(receipt.receipt_number) && window.JsBarcode){
+    const barcode=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    try{window.JsBarcode(barcode,receipt.receipt_number,{format:'CODE128',width:2,height:90,margin:20,displayValue:false});
+      // SVG presentation attributes respect our strict Content Security Policy.
+      // The generator's inline fill styles would otherwise be blocked in the page.
+      for(const element of [barcode,...barcode.querySelectorAll('[style]')])element.removeAttribute('style');
+      for(const rectangle of barcode.querySelectorAll('rect'))rectangle.setAttribute('fill',rectangle.parentNode===barcode?'#ffffff':'#000000');
+      barcode.setAttribute('viewBox',`0 0 ${parseFloat(barcode.getAttribute('width'))} ${parseFloat(barcode.getAttribute('height'))}`);
+      barcode.setAttribute('role','img');barcode.setAttribute('aria-label',`Receipt reference ${receipt.receipt_number}`);footer.append(barcode);
+    }catch{ /* A readable reference remains available if barcode rendering fails. */ }
+  }
+  footer.append(node('p',receipt.receipt_number,'receipt-reference'));container.append(footer);
   return container;
 }
 
@@ -514,9 +535,15 @@ function receiptDetails(sale) {
 
 function printReceipt(receipt) {
   $('#receipt-paper').replaceChildren(receiptContent(receipt));
+  document.body.dataset.receiptPaper=$('#receipt-paper-size').value;
   window.print(); // The browser provides printer selection and Save as PDF.
 }
 $('#print-latest').addEventListener('click', () => { if (state.receipt) printReceipt(state.receipt); });
+// Printer width is a device preference, not part of a customer's financial record.
+try{const saved=localStorage.getItem('fas-receipt-paper');if(['58','80'].includes(saved))$('#receipt-paper-size').value=saved;}catch{}
+document.body.dataset.receiptPaper=$('#receipt-paper-size').value;
+$('#receipt-paper-size').addEventListener('change',()=>{document.body.dataset.receiptPaper=$('#receipt-paper-size').value;try{localStorage.setItem('fas-receipt-paper',$('#receipt-paper-size').value);}catch{}});
+
 $('#add-sale-item').addEventListener('click', addCartItem);
 
 function openCorrection(receipt) {

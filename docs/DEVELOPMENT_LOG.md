@@ -926,3 +926,30 @@ tables and an index; no dates were invented and no existing stock, sales or
 repayment records were changed. QA branch credit-due-qa-20261216 expires on
 18 December 2026 at 20:00 UTC. Business transaction tests used disposable local
 PostgreSQL only. The PWA shell version is festy-shell-6.
+
+
+## Supermarket-style receipt printing - 16 December 2026 (WAT)
+
+Updated receipt previews and printing to a narrow monochrome thermal layout with
+FA branding, FESTY AGRIC SERVICES, the owner-confirmed Old Lagos-Asaba Road address
+and both business phone numbers. Includes cashier, Lagos date/time, branch,
+itemized quantities/prices, totals, payment method and a thank-you footer.
+Confirmed receipts have a locally generated CODE128 reference barcode. Existing
+credit, repayment, correction and provisional-sale information is preserved.
+No database or business transaction rules changed.
+
+Supports remembered 58 mm / 80 mm paper preferences. Narrow receipts put product
+names on a separate line to leave room for bulk amounts. The browser print action
+and printer driver remain responsible for physical printing. No supermarket
+return policy or tax rules were copied from the reference photographs.
+
+Added pinned JsBarcode CODE128 3.12.1 and MIT license locally. SVG uses explicit
+presentation attributes to work with the unchanged strict CSP. PWA shell 7
+caches 12 assets. Added synthetic, clearly marked sample PDFs and printing docs.
+
+Verified both widths, PDF output, decoded barcode pixels, CSP-compatible colors,
+bulk amount fit, escaped customer data, credit balances, provisional warnings and
+repayments. Existing online workflow and offline/replay suites passed; three
+static/markup tests and JavaScript syntax checks passed. Tests used disposable
+local data; no live sales, stock or payment requests were submitted. Physical POS
+printer testing is still required because its paper width/driver are unknown.
