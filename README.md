@@ -3,6 +3,12 @@
 A web-based inventory management application for
 a family-owned veterinary and poultry supply business.
 
+## How stock receipts work
+
+When a branch receives goods, the FastAPI backend updates the branch’s stock balance and records the stock movement in one PostgreSQL transaction. If either write fails, neither change is saved. This keeps the stock balance and movement history in sync.
+
+[Open the sign-in-protected staging app](https://festy-agric-staging.onrender.com/app/).
+
 ## Features
 
 - Multi-branch inventory tracking
