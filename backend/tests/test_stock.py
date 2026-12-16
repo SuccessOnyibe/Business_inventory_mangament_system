@@ -176,6 +176,8 @@ class PostgresStockTests(unittest.TestCase):
                                 .replace('CREATE TABLE', 'CREATE TEMP TABLE'))
         credit_migration = (Path(__file__).resolve().parents[2] / 'docs/credit_schema.sql').read_text()
         self.connection.execute(credit_migration.replace('BEGIN;', '').replace('COMMIT;', '').replace('CREATE TABLE', 'CREATE TEMP TABLE'))
+        due_migration = (Path(__file__).resolve().parents[2] / 'docs/credit_due_dates_schema.sql').read_text()
+        self.connection.execute(due_migration.replace('BEGIN;', '').replace('COMMIT;', '').replace('CREATE TABLE', 'CREATE TEMP TABLE'))
         barcode_migration = (Path(__file__).resolve().parents[2] / 'docs/product_barcodes_schema.sql').read_text()
         self.connection.execute(barcode_migration.replace('BEGIN;', '').replace('COMMIT;', ''))
         self.connection.execute("INSERT INTO users (username, password_hash, role) VALUES ('tester', 'unused', 'manager')")
@@ -411,7 +413,7 @@ class ConcurrentStockTests(unittest.TestCase):
             self.connection.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(self.schema)))
         self.addCleanup(self.remove_test_schema)
         with self.connection.transaction():
-            for table in ("branches", "products", "inventory", "stock_movements", "stock_requests", "users", "user_sessions", "login_attempts", "stock_transfers", "sales", "daily_reconciliations", "sale_orders", "sale_corrections", "sale_correction_items", "discrepancy_events", "stock_adjustments", "cash_movement_requests", "cash_movements", "customers", "customer_changes", "credit_repayments"):
+            for table in ("branches", "products", "inventory", "stock_movements", "stock_requests", "users", "user_sessions", "login_attempts", "stock_transfers", "sales", "daily_reconciliations", "sale_orders", "sale_corrections", "sale_correction_items", "discrepancy_events", "stock_adjustments", "cash_movement_requests", "cash_movements", "customers", "customer_changes", "credit_repayments", "credit_due_dates", "credit_due_date_changes"):
                 self.connection.execute(sql.SQL(
                     "CREATE TABLE {}.{} (LIKE pg_temp.{} INCLUDING ALL)"
                 ).format(sql.Identifier(self.schema), sql.Identifier(table), sql.Identifier(table)))

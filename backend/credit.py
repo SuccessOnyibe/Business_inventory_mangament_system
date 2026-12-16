@@ -1,6 +1,6 @@
 """Credit: extracted workflows; URLs and transactions are unchanged."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -52,20 +52,107 @@ def repayment_response(row):
     return result
 
 
+# Calculate debt once per invoice. Separate aggregates avoid counting payments
+# twice when an invoice also has more than one correction.
+CREDIT_BALANCES = """WITH balances AS (
+ SELECT o.*, COALESCE(p.paid,0) AS repaid, COALESCE(c.reduced,0) AS debt_reduced,
+ o.total_amount-COALESCE(p.paid,0)-COALESCE(c.reduced,0) AS outstanding,
+ p.last_payment_at, d.due_date, COALESCE(d.version,0) AS due_version,
+ (d.due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Lagos')::date
+  AND o.total_amount-COALESCE(p.paid,0)-COALESCE(c.reduced,0)>0) IS TRUE AS is_overdue
+ FROM sale_orders o
+ LEFT JOIN (SELECT order_id,SUM(amount) AS paid,
+ MAX(created_at) FILTER (WHERE amount>0) AS last_payment_at FROM credit_repayments GROUP BY order_id) p ON p.order_id=o.id
+ LEFT JOIN (SELECT order_id,SUM(debt_reduction) AS reduced FROM sale_corrections GROUP BY order_id) c ON c.order_id=o.id
+ LEFT JOIN credit_due_dates d ON d.order_id=o.id
+ WHERE o.payment_method='credit' AND (%s::integer IS NULL OR o.branch_id=%s)
+) """
+
+
 @router.get('/credit-sales')
 def credit_sales(branch_id: int | None = Query(default=None, gt=0, le=2147483647),
+                 customer_id: int | None = Query(default=None, gt=0, le=2147483647),
+                 unpaid_only: bool = False,
                  limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0),
                  user: dict = Depends(get_current_user)):
     branch_id = scoped_branch(user, branch_id)
     with db_connection() as connection:
-        # One snapshot keeps each reported balance consistent with its collections.
-        rows = connection.execute(f'''SELECT {ORDER_COLUMNS},
-            COALESCE((SELECT SUM(amount) FROM credit_repayments p WHERE p.order_id = o.id), 0),
-            COALESCE((SELECT SUM(debt_reduction) FROM sale_corrections c WHERE c.order_id = o.id), 0)
-            FROM sale_orders o WHERE payment_method = 'credit' AND (%s::integer IS NULL OR branch_id = %s)
-            ORDER BY id DESC LIMIT %s OFFSET %s;''', (branch_id, branch_id, limit, offset)).fetchall()
+        rows = connection.execute(CREDIT_BALANCES + f"""SELECT {ORDER_COLUMNS},
+            repaid,debt_reduced,due_date,due_version,is_overdue FROM balances
+            WHERE (%s::integer IS NULL OR customer_id=%s) AND (NOT %s OR outstanding>0)
+            ORDER BY due_date ASC NULLS LAST,id DESC LIMIT %s OFFSET %s""",
+            (branch_id,branch_id,customer_id,customer_id,unpaid_only,limit,offset)).fetchall()
     return [{**order_response(row[:12]), 'repaid':format(row[12], '.2f'), 'debt_reduced':format(row[13],'.2f'),
-             'outstanding':format(row[6]-row[12]-row[13], '.2f')} for row in rows]
+             'outstanding':format(row[6]-row[12]-row[13], '.2f'),
+             'due_date':row[14].isoformat() if row[14] else None,
+             'due_version':row[15], 'is_overdue':row[16]} for row in rows]
+
+
+@router.get('/credit-customers')
+def credit_customers(branch_id: int | None = Query(default=None, gt=0, le=2147483647),
+                     search: str = Query(default='', max_length=150),
+                     overdue_only: bool = False,
+                     customer_id: int | None = Query(default=None, gt=0, le=2147483647),
+                     limit: int = Query(default=20, ge=1, le=100), offset: int = Query(default=0, ge=0),
+                     user: dict = Depends(get_current_user)):
+    branch_id = scoped_branch(user, branch_id)
+    # One statement gives the customer list and alert the same database snapshot.
+    with db_connection() as connection:
+        row = connection.execute(CREDIT_BALANCES + """, customers_summary AS (
+          SELECT c.id,c.name,c.phone,c.branch_id,c.is_active,
+          COALESCE(SUM(b.total_amount),0)::text AS original_credit,
+          COALESCE(SUM(b.repaid),0)::text AS repaid,
+          COALESCE(SUM(b.debt_reduced),0)::text AS debt_reduced,
+          COALESCE(SUM(b.outstanding),0)::text AS outstanding,
+          MAX(b.last_payment_at) AS last_payment_at,
+          COUNT(b.id) FILTER (WHERE b.outstanding>0) AS unpaid_invoices,
+          COUNT(b.id) FILTER (WHERE b.is_overdue) AS overdue_invoices
+          FROM customers c LEFT JOIN balances b ON b.customer_id=c.id
+          WHERE (%s::integer IS NULL OR c.branch_id=%s)
+          GROUP BY c.id
+        ), page AS (SELECT * FROM customers_summary
+          WHERE (strpos(lower(name),lower(%s))>0 OR strpos(COALESCE(phone,''),%s)>0)
+          AND (%s::integer IS NULL OR id=%s) AND (NOT %s OR overdue_invoices>0)
+          ORDER BY (outstanding::numeric>0) DESC,lower(name),id LIMIT %s OFFSET %s)
+        SELECT COALESCE((SELECT jsonb_agg(to_jsonb(page)) FROM page),'[]'::jsonb),
+          (SELECT COUNT(*) FROM balances WHERE is_overdue),
+          COALESCE((SELECT SUM(outstanding) FROM balances WHERE is_overdue),0),
+          (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Lagos')::date
+        """, (branch_id,branch_id,branch_id,branch_id,search,search,customer_id,customer_id,overdue_only,limit,offset)).fetchone()
+    return dict(customers=row[0], overdue_invoices=row[1], overdue_amount=format(row[2],'.2f'), today=row[3].isoformat())
+
+
+class CreditDueDate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    due_date: date
+    expected_version: int = Field(strict=True, ge=0, le=2147483647)
+
+
+@router.post('/credit-sales/{order_id}/due-date')
+def set_due_date(request: CreditDueDate, order_id: int = Path(gt=0, le=2147483647),
+                 user: dict = Depends(require_stock_manager)):
+    with db_connection() as connection:
+        with connection.transaction():
+            row = connection.execute("SELECT branch_id FROM sale_orders WHERE id=%s AND payment_method='credit'", (order_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail='Credit invoice not found')
+            # Match the lock order used by repayments and sale corrections.
+            connection.execute('SELECT id FROM branches WHERE id=%s FOR UPDATE', (row[0],))
+            connection.execute('SELECT id FROM sale_orders WHERE id=%s FOR UPDATE', (order_id,))
+            old = connection.execute('SELECT due_date,version FROM credit_due_dates WHERE order_id=%s', (order_id,)).fetchone()
+            version = old[1] if old else 0
+            if version != request.expected_version:
+                # A lost response can be retried without creating a second audit entry.
+                if old and version == request.expected_version+1 and old[0] == request.due_date:
+                    return dict(order_id=order_id,due_date=old[0].isoformat(),due_version=version)
+                raise HTTPException(status_code=409, detail='Due date changed. Refresh before editing again.')
+            connection.execute("""INSERT INTO credit_due_dates (order_id,due_date,updated_by)
+              VALUES (%s,%s,%s) ON CONFLICT (order_id) DO UPDATE SET due_date=EXCLUDED.due_date,
+              updated_by=EXCLUDED.updated_by,version=credit_due_dates.version+1,updated_at=clock_timestamp()""",
+              (order_id,request.due_date,user['id']))
+            connection.execute('INSERT INTO credit_due_date_changes (order_id,old_due_date,due_date,changed_by) VALUES (%s,%s,%s,%s)',
+                               (order_id,old[0] if old else None,request.due_date,user['id']))
+    return dict(order_id=order_id,due_date=request.due_date.isoformat(),due_version=version+1)
 
 
 @router.get('/credit-repayments')

@@ -142,3 +142,67 @@ class CreditTests(unittest.TestCase):
         self.assertEqual(self.post(f"/credit-repayments/{payment['id']}/void",{'reason':'Wrong payment'}).status_code,409)
         balance=self.client.get(f'/customers/{self.customer}/balance').json()
         self.assertEqual(balance['outstanding'],'0.00')
+
+    def test_due_alerts_payments_and_reversal(self):
+        yesterday=(datetime.now(ZoneInfo('Africa/Lagos')).date()-timedelta(days=1)).isoformat()
+        order=self.sale(due_date=yesterday).json()
+        data=self.client.get('/credit-customers?search=Credit').json()
+        self.assertEqual(data['overdue_invoices'],1)
+        self.assertEqual(len(self.client.get('/credit-customers?overdue_only=true').json()['customers']),1)
+        self.assertEqual(data['overdue_amount'],'200.00')
+        self.assertEqual(data['customers'][0]['unpaid_invoices'],1)
+        self.assertTrue(self.client.get('/credit-sales?unpaid_only=true').json()[0]['is_overdue'])
+        payment=self.pay(order,'200').json()
+        self.assertEqual(self.client.get('/credit-customers').json()['overdue_invoices'],0)
+        self.assertEqual(self.client.get('/credit-customers?overdue_only=true').json()['customers'],[])
+        self.assertEqual(self.client.get('/credit-sales?unpaid_only=true').json(),[])
+        self.post(f"/credit-repayments/{payment['id']}/void",{'reason':'Mistaken entry'})
+        self.assertEqual(self.client.get('/credit-customers').json()['overdue_amount'],'200.00')
+
+    def test_due_today_missing_and_scoped_search(self):
+        self.sale(due_date=self.day)
+        self.sale()
+        self.assertEqual(self.client.get('/credit-customers').json()['overdue_invoices'],0)
+        self.assertEqual(self.client.get('/credit-customers?search=missing').json()['customers'],[])
+        self.assertEqual(self.client.get('/credit-customers?branch_id=2').json()['customers'],[])
+        # A small history page cannot hide this customer's older unpaid invoice.
+        self.assertEqual(len(self.client.get(f'/credit-sales?customer_id={self.customer}&unpaid_only=true').json()),2)
+        self.assertEqual(self.client.get('/credit-customers').json()['customers'][0]['outstanding'],'400.00')
+
+    def test_due_date_update_is_audited_versioned_and_retry_safe(self):
+        order=self.sale().json()
+        path=f"/credit-sales/{order['id']}/due-date"
+        body=dict(due_date=self.day,expected_version=0)
+        self.assertEqual(self.post(path,body).status_code,200)
+        self.assertEqual(self.post(path,body).status_code,200)
+        self.assertEqual(self.f.rows('SELECT COUNT(*) FROM credit_due_date_changes'),[(1,)])
+        self.assertEqual(self.post(path,dict(due_date='2099-01-01',expected_version=0)).status_code,409)
+        with unittest.mock.patch.dict(main.app.dependency_overrides, {auth.require_stock_manager:lambda: (_ for _ in ()).throw(auth.HTTPException(status_code=403))}):
+            self.assertEqual(self.post(path,body).status_code,403)
+
+    def test_due_date_and_audit_roll_back_with_failed_sale(self):
+        with self.f.connection.transaction():
+            self.f.connection.execute("ALTER TABLE stock_movements ADD CHECK(movement_type <> 'sale')")
+        self.assertEqual(self.sale(due_date=self.day).status_code,500)
+        self.assertEqual(self.f.rows('SELECT COUNT(*) FROM credit_due_dates'),[(0,)])
+        self.assertEqual(self.f.rows('SELECT COUNT(*) FROM credit_due_date_changes'),[(0,)])
+        self.assertEqual(self.f.rows('SELECT COUNT(*) FROM sale_orders'),[(0,)])
+
+    def test_search_and_balances_include_invoices_beyond_history_page(self):
+        order=self.sale().json()
+        with self.f.connection.transaction():
+            self.f.connection.execute("UPDATE customers SET phone='08012345678' WHERE id=%s",(self.customer,))
+            self.f.connection.execute("""INSERT INTO sale_orders
+                (branch_id,branch_name,created_by,salesperson_name,payment_method,total_amount,item_count,customer_name,customer_id)
+                SELECT branch_id,branch_name,created_by,salesperson_name,payment_method,total_amount,item_count,customer_name,customer_id
+                FROM sale_orders CROSS JOIN generate_series(1,101) WHERE id=%s""",(order['id'],))
+        self.assertEqual(len(self.client.get('/credit-sales').json()),100)
+        result=self.client.get('/credit-customers?search=123456').json()
+        self.assertEqual(result['customers'][0]['outstanding'],'20400.00')
+        self.assertEqual(result['customers'][0]['unpaid_invoices'],102)
+        self.assertEqual(len(self.client.get(f'/credit-sales?customer_id={self.customer}&unpaid_only=true&limit=500').json()),102)
+        main.app.dependency_overrides[auth.get_current_user]=lambda: {'id':1,'role':'salesperson','branch_id':2}
+        self.assertEqual(self.client.get('/credit-customers').json()['customers'],[])
+        self.assertEqual(self.client.get('/credit-customers').json()['overdue_invoices'],0)
+        self.assertEqual(self.client.get('/credit-customers?branch_id=1').status_code,403)
+        self.assertEqual(self.client.get(f'/credit-sales?customer_id={self.customer}').json(),[])

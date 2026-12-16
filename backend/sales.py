@@ -1,5 +1,6 @@
 """Sales: extracted workflows; URLs and transactions are unchanged."""
 
+from datetime import date
 from decimal import Decimal, ROUND_CEILING
 from typing import Literal
 from uuid import UUID
@@ -41,6 +42,7 @@ class CheckoutCreate(BaseModel):
     items: list[CheckoutItem] = Field(min_length=1, max_length=100)
     payment_method: Literal['cash', 'pos', 'credit']
     customer_id: int | None = Field(default=None, strict=True, gt=0, le=2147483647)
+    due_date: date | None = None
     customer_name: str | None = Field(default=None, max_length=150)
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -50,6 +52,8 @@ class CheckoutCreate(BaseModel):
             raise ValueError('Combine quantities for the same product into one item')
         if (self.payment_method == 'credit') != (self.customer_id is not None):
             raise ValueError('Choose a registered customer for credit sales only')
+        if self.due_date is not None and self.payment_method != 'credit':
+            raise ValueError('Only credit sales have a payment due date')
         return self
 
 
@@ -140,6 +144,8 @@ def create_checkout(checkout: CheckoutCreate, idempotency_key: UUID = Header(),
     # Canonical product ordering also gives every transaction the same lock order.
     items = sorted(checkout.items, key=lambda item: item.product_id)
     payload = checkout.model_dump(mode='json')
+    if checkout.due_date is None:
+        payload.pop('due_date')  # Old offline requests must still retry unchanged.
     if checkout.customer_id is None:
         payload.pop('customer_id')  # Preserve pre-credit retry payloads.
     payload['items'] = [dict(product_id=item.product_id, quantity=item.quantity,
@@ -187,6 +193,13 @@ def create_checkout(checkout: CheckoutCreate, idempotency_key: UUID = Header(),
                     RETURNING {ORDER_COLUMNS};''', (checkout.branch_id, branch[0], user['id'], user['id'],
                     checkout.payment_method, total, len(items), customer_name, checkout.notes, checkout.customer_id))
                 result = order_response(cursor.fetchone())
+                if checkout.due_date is not None:
+                    # The date, invoice, stock and audit entry all commit together.
+                    cursor.execute('INSERT INTO credit_due_dates (order_id,due_date,updated_by) VALUES (%s,%s,%s)',
+                                   (result['id'], checkout.due_date, user['id']))
+                    cursor.execute('INSERT INTO credit_due_date_changes (order_id,due_date,changed_by) VALUES (%s,%s,%s)',
+                                   (result['id'], checkout.due_date, user['id']))
+                    result['due_date'] = checkout.due_date.isoformat()
                 balances = {}
                 for item, name, unit, price, list_price, discount in prepared:
                     cursor.execute('''UPDATE inventory SET quantity = quantity - %s

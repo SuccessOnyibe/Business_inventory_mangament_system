@@ -44,7 +44,7 @@ def main():
         for migration in ('stock_requests_schema.sql', 'auth_schema.sql', 'account_management_schema.sql',
                           'branch_transfers_schema.sql', 'sales_pricing_schema.sql', 'sale_payments_schema.sql',
                           'reconciliation_schema.sql', 'checkout_schema.sql', 'sale_corrections_schema.sql',
-                          'reports_adjustments_schema.sql', 'cash_movements_schema.sql', 'receipt_batches_schema.sql', 'customers_schema.sql', 'credit_schema.sql', 'product_barcodes_schema.sql'):
+                          'reports_adjustments_schema.sql', 'cash_movements_schema.sql', 'receipt_batches_schema.sql', 'customers_schema.sql', 'credit_schema.sql', 'product_barcodes_schema.sql', 'credit_due_dates_schema.sql'):
             connection.execute((docs / migration).read_text())
         connection.execute("INSERT INTO branches (name, type) VALUES ('Main Branch', 'General'), ('Branch 2', 'General')")
         connection.execute("INSERT INTO products (name, category, base_unit, selling_price, max_discount_percent) VALUES ('Chikun Starter Feed', 'Feed', 'bag', 25000, 5)")

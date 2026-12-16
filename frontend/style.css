@@ -77,3 +77,10 @@ body[data-checkout-visible="true"] #pos-basket-shortcut{display:none}
 @media print{.handheld-nav,.handheld-header,#navigation-dialog{display:none!important}}
 
 #navigation-dialog .card-heading{position:sticky;top:-18px;background:white;padding:8px 0;z-index:1}
+
+/* Large customer choices are easy to tap on handheld POS screens. */
+.credit-results { display:grid; gap:0.65rem; margin:1rem 0; }
+.credit-results button { text-align:left; white-space:normal; overflow-wrap:anywhere; min-height:48px; }
+#credit-overdue-alert { padding:1rem; background:#fff1ed; color:#8f281b; border:1px solid #ecc4bc; border-radius:10px; margin-bottom:1rem; }
+
+#credit-customer-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:18px; overflow-wrap:anywhere; }

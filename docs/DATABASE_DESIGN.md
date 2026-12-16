@@ -349,3 +349,19 @@ Apply product_barcodes_schema.sql after credit_schema.sql. products.barcode is
 nullable, unique and limited to 64 printable non-space ASCII characters. Existing
 values stay unknown; no categories, stock or prices are rewritten. Four display
 departments group existing category labels; see CATEGORIES_AND_POS.md.
+
+
+### Credit payment deadlines (16 December 2026)
+
+`credit_due_dates` stores one optional payment deadline per credit invoice
+(`order_id` primary key and foreign key to `sale_orders`). It records the latest
+date, version, Manager/staff user and timestamp. `credit_due_date_changes` keeps
+an append-only audit trail of old/new dates and the acting user. Both tables
+reference `users(id)` for accountability. Existing invoices have no deadline row.
+Apply `credit_due_dates_schema.sql` after the existing migrations.
+
+Overdue is calculated at read time: unpaid balance greater than zero and due
+date before today's Africa/Lagos date. Repayments and debt-reducing corrections
+remain the source of truth for the balance; no separate stored overdue flag can
+get out of sync. Search and alert queries aggregate all invoices within the
+requesting account's branch scope, independent of UI history pagination.

@@ -53,7 +53,8 @@ window.Offline = (() => {
     await reload();if(!activeSnapshot())fail('This device has no offline data for your current branch.');
     state.filter=String(snapshot.branchId);state.branches=[snapshot.branch];state.products=snapshot.products;
     state.inventory=available(snapshot,rows);state.customers=snapshot.customers;state.users=[];
-    for(const key of ['sales','transfers','reconciliations','corrections','events','adjustments','receipts','creditSales','repayments'])state[key]=[];
+    for(const key of ['sales','transfers','reconciliations','corrections','events','adjustments','receipts','creditSales','repayments','creditCustomers','creditInvoices'])state[key]=[];
+    state.creditCustomer=null;$('#credit-customer-results').replaceChildren();$('#credit-customer-detail').hidden=true;$('#credit-due-card').hidden=true;
     fillChoices();window.render();
     $('#sale-form').elements.branch_id.value=String(snapshot.branchId);
     state.posBranch=String(snapshot.branchId);state.posInventory=state.inventory;
@@ -132,7 +133,7 @@ window.Offline = (() => {
     const record={key,owner:owner(),recordedAt,body,status:'pending',reserved:true,error:'',
       receipt:{receipt_number:'OFF-'+key,receipt_type:'offline',status:'awaiting_sync',branch_name:snapshot.branch.name,
         salesperson_name:state.user.username,created_at:recordedAt,customer_name:customer,payment_method:body.payment_method,total_amount:decimal(total),
-        outstanding:body.payment_method==='credit'?decimal(total):'0.00',items:body.items.map(item=>{const product=snapshot.products.find(row=>row.id===item.product_id);return {...item,product_name:product?.name||'Product',base_unit:product?.base_unit||'',total_amount:decimal(cents(item.unit_price)*BigInt(item.quantity))};}),
+        due_date:body.due_date||null,outstanding:body.payment_method==='credit'?decimal(total):'0.00',items:body.items.map(item=>{const product=snapshot.products.find(row=>row.id===item.product_id);return {...item,product_name:product?.name||'Product',base_unit:product?.base_unit||'',total_amount:decimal(cents(item.unit_price)*BigInt(item.quantity))};}),
         notes:'PROVISIONAL - saved on this device, not yet confirmed by the server. '+(body.notes||'')}};
     await OfflineDB.enqueue(record,(cache,reserved)=>validate(cache,reserved,body));
     // Never clear a paid sale until its complete request and receipt are durable.

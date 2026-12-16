@@ -16,7 +16,7 @@ MIGRATIONS = (
     'reconciliation_schema.sql', 'checkout_schema.sql', 'sale_corrections_schema.sql',
     'reports_adjustments_schema.sql', 'cash_movements_schema.sql',
     'receipt_batches_schema.sql', 'customers_schema.sql', 'credit_schema.sql',
-    'product_barcodes_schema.sql',
+    'product_barcodes_schema.sql', 'credit_due_dates_schema.sql',
 )
 
 

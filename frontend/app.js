@@ -2,7 +2,7 @@
 
 // This frontend uses the same origin as FastAPI. A tab session survives page refresh.
 const state = { offline: false, token: null, user: null, branches: [], products: [], users: [], inventory: [],
-  sales: [], transfers: [], reconciliations: [], corrections: [], events: [], adjustments: [], receipts: [], customers: [], creditSales: [], repayments: [], posInventory: [], posBranch: '', inventoryCategory:'all', productCategory:'all', posCategory:'all', cart: [], receipt: null, correctionReceipt: null, report: null, reportParams: null,
+  sales: [], transfers: [], reconciliations: [], corrections: [], events: [], adjustments: [], receipts: [], customers: [], creditSales: [], repayments: [], creditCustomers: [], creditInvoices: [], creditCustomer: null, creditCustomerPage: 0, posInventory: [], posBranch: '', inventoryCategory:'all', productCategory:'all', posCategory:'all', cart: [], receipt: null, correctionReceipt: null, report: null, reportParams: null,
   receivingDraft: null, lastReceipt: null, createdProductForStock: null, filter: '', salesPage: 0, transfersPage: 0, reconciliationsPage: 0, correctionsPage: 0, eventsPage: 0, adjustmentsPage: 0, receiptsPage: 0, customersPage: 0, creditSalesPage: 0, repaymentsPage: 0, view: 'inventory' };
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -81,6 +81,9 @@ function showLogin(clearSavedSession = true) {
   window.BarcodeScan?.close();
   $('#navigation-dialog')?.close();
   if(clearSavedSession) { Offline.signOut().catch(()=>{}); try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_EXPIRY_KEY); } catch { /* Storage can be blocked. */ } }
+  state.creditCustomer=null;state.creditCustomers=[];state.creditInvoices=[];state.creditCustomerPage=0;creditRequest++;creditInvoiceRequest++;
+  creditOverdueOnly=false;$('#credit-overdue-filter').textContent='Show overdue customers';$('#credit-overdue-filter').setAttribute('aria-pressed','false');
+  $('#credit-search').value='';$('#credit-customer-results').replaceChildren();$('#credit-customer-summary').replaceChildren();$('#credit-customer-name').textContent='';choices($('#repayment-order'),[],'Choose outstanding invoice');$('#credit-payment-history').open=false;$('#credit-customer-detail').hidden=true;$('#credit-due-card').hidden=true;$('#credit-overdue-alert').hidden=true;
   state.token = null; state.user = null; state.offline=false;document.body.dataset.offline='false';hidePosSuggestions();
   $('#offline-sales').replaceChildren();
   state.receivingDraft=null; state.lastReceipt=null; state.createdProductForStock=null;
@@ -268,6 +271,7 @@ async function refresh() {
     Object.assign(state, { inventory, sales, transfers, users, reconciliations, corrections, events, adjustments, receipts, customers, creditSales, repayments });
     fillChoices(); render(); restorePendingForms();
     await loadReconciliationSummary();
+    await loadCreditCustomers();
     await updateCreditCustomer();
     await updatePosStock();
     try { await Offline.afterRefresh(); } catch { $('#offline-status').textContent='Device data could not be updated. Prepare again before offline selling.'; }
@@ -300,6 +304,7 @@ function showView(view) {
   // A new screen starts at its heading, not the previous screen's deep scroll.
   $$('#view-' + view + ' .table-wrap').forEach(wrapper => { wrapper.scrollLeft = 0; });
   window.scrollTo(0, 0);
+  if (view === 'credit') loadCreditCustomers().catch(error=>notice(error.message,true));
   if (view === 'reports') loadFinancialReport().catch(error => notice(error.message, true));
 }
 
@@ -321,6 +326,7 @@ function restorePendingForms() {
     if (!pending) continue;
     restored = true;
     if (form.id === 'repayment-void-form') form.hidden = false;
+    if (form.id === 'repayment-form') choices(form.elements.order_id, [[pending.body.order_id,`Saved invoice #${pending.body.order_id} / retry original payment`]]);
     if (form.id === 'customer-update-form') { form.hidden = false; $('#customer-edit-label').textContent = 'Saved customer update. Retry to confirm its result.'; }
     if (form.id === 'discrepancy-form') {
       form.hidden = false; $('#discrepancy-panel').open = true;
@@ -483,6 +489,7 @@ function receiptContent(receipt) {
     for (const event of receipt.corrections) container.append(node('p', `${event.receipt_number} · ${event.kind} · ${money(event.refund_total)} · ${paymentName(event.refund_method)} · ${event.approved_by_name} · ${date(event.created_at)} · ${event.reason}`, 'small'));
   }
   if (receipt.payment_method === 'credit') {
+    container.append(node('p',`Payment due: ${receipt.due_date || 'Due date not set'}`));
     const balance = node('dl');
     for (const [label,value] of [['Debt reduced',receipt.debt_reduced],['Net collections',receipt.net_collected],['Outstanding',receipt.outstanding]]) balance.append(node('dt',label),node('dd',money(value || '0')));
     container.append(balance);
@@ -652,7 +659,7 @@ $('#sale-form').addEventListener('submit', async event => {
     if (field(form, 'product_id')) { notice('Add the selected product before completing the purchase.', true); return; }
   }
   const checkoutBody=() => ({ branch_id: Number(field(form, 'branch_id')), items: state.cart.map(item => ({ ...item })),
-    payment_method: field(form, 'payment_method'), ...(field(form,'payment_method') === 'credit' ? { customer_id:Number(field(form,'customer_id')) } : {}), customer_name: nullable(field(form, 'customer_name')), notes: nullable(field(form, 'notes')) });
+    payment_method: field(form, 'payment_method'), ...(field(form,'payment_method') === 'credit' ? { customer_id:Number(field(form,'customer_id')), ...(field(form,'due_date') ? {due_date:field(form,'due_date')} : {}) } : {}), customer_name: nullable(field(form, 'customer_name')), notes: nullable(field(form, 'notes')) });
   const submit=form.querySelector('[type=submit]');submit.disabled=true;
   try { if(await Offline.checkout(form,checkoutBody))return; }
   catch(error){notice(error.message+' The basket has not been cleared.',true);return;}
@@ -1044,6 +1051,8 @@ async function updateCreditCustomer() {
   if (!state.user || readPending(form)) return;
   const credit = field(form,'payment_method') === 'credit';
   $('#credit-customer-label').hidden = !credit;
+  $('#credit-due-label').hidden = !credit;
+  form.elements.due_date.disabled = !credit; form.elements.due_date.required = credit;
   form.elements.customer_id.disabled = !credit; form.elements.customer_id.required = credit;
   if (!credit || !field(form,'branch_id')) return;
   const branch = field(form,'branch_id'); const contacts = [];
@@ -1057,13 +1066,16 @@ async function updateCreditCustomer() {
 $('#sale-form').elements.payment_method.addEventListener('change',()=>updateCreditCustomer().catch(error=>notice(error.message,true)));
 $('#sale-form').elements.branch_id.addEventListener('change',()=>updateCreditCustomer().catch(error=>notice(error.message,true)));
 function renderCredit() {
-  table('#credit-table', ['Invoice','Branch','Customer','Original credit sale','Net repayments','Debt reduced','Outstanding','Recorded / WAT','Action'], state.creditSales.map(record=>{
+  table('#credit-table', ['Invoice','Due date','Status','Outstanding','Action'], state.creditInvoices.map(record=>{
     const actions=node('div',null,'row-actions'); const print=node('button','Print invoice','secondary'); print.type='button';
     print.addEventListener('click',async()=>{try{receiptDetails(await api(`/checkouts/${record.id}`));printReceipt(state.receipt)}catch(error){notice(error.message,true)}}); actions.append(print);
-    if((manager() || record.branch_id === state.user.branch_id) && kobo(record.outstanding)>0n){const pay=node('button','Repay','secondary');pay.type='button';pay.addEventListener('click',()=>{const form=$('#repayment-form');if(readPending(form)){notice('Retry the saved repayment first.',true);return;}form.elements.order_id.value=record.id;form.scrollIntoView({behavior:'smooth',block:'center'});});actions.append(pay);}
-    return [record.receipt_number,branchName(record.branch_id),record.customer_name,money(record.total_amount),money(record.repaid),money(record.debt_reduced),money(record.outstanding),date(record.created_at),actions];
+    if((manager() || record.branch_id === state.user.branch_id) && kobo(record.outstanding)>0n){const pay=node('button','Repay','secondary');pay.type='button';pay.addEventListener('click',()=>{const form=$('#repayment-form');if(readPending(form)){notice('Retry the saved repayment first.',true);return;}form.elements.order_id.value=record.id;updateCreditPayment();form.scrollIntoView({behavior:'smooth',block:'center'});});actions.append(pay);}
+    if(manager()){const edit=node('button',record.due_date?'Change due date':'Set due date','secondary');edit.type='button';edit.addEventListener('click',()=>{const form=$('#credit-due-form');form.elements.order_id.value=record.id;form.elements.expected_version.value=record.due_version;form.elements.due_date.value=record.due_date||'';$('#credit-due-invoice').textContent=record.receipt_number;$('#credit-due-card').hidden=false;form.scrollIntoView({behavior:'smooth',block:'center'});});actions.append(edit);}
+    return [record.receipt_number,record.due_date||'Due date not set',badge(record.is_overdue?'Overdue':'Unpaid',record.is_overdue?'red':''),money(record.outstanding),actions];
   }));
-  if(!readPending($('#repayment-form'))) choices($('#repayment-order'),state.creditSales.filter(record=>kobo(record.outstanding)>0n).map(record=>[record.id,`${record.receipt_number} / ${record.customer_name} / owed ${money(record.outstanding)}`]),'Choose outstanding invoice');
+  if(!readPending($('#repayment-form'))) choices($('#repayment-order'),state.creditInvoices.filter(record=>kobo(record.outstanding)>0n).map(record=>[record.id,`${record.receipt_number} / ${record.customer_name} / owed ${money(record.outstanding)}`]),'Choose outstanding invoice');
+  updateCreditPayment();
+  if(state.offline || !state.user) $('#credit-overdue-alert').hidden=true;
   table('#repayments-table',['Receipt','Invoice','Branch','Amount','Method','Recorded by','Recorded / WAT','Notes','Action'],state.repayments.map(record=>{
     const actions=node('div',null,'row-actions');const print=node('button','Print repayment','secondary');print.type='button';
     print.addEventListener('click',()=>{receiptDetails({...record,receipt_type:'repayment',items:[],total_amount:record.amount,salesperson_name:record.recorded_by_name,notes:`Invoice FAS-${String(record.order_id).padStart(8,'0')} / ${record.notes || ''}`});printReceipt(state.receipt);});actions.append(print);
@@ -1071,6 +1083,70 @@ function renderCredit() {
     return [record.receipt_number,`FAS-${String(record.order_id).padStart(8,'0')}`,branchName(record.branch_id),money(record.amount),paymentName(record.payment_method),record.recorded_by_name,date(record.created_at),record.notes || '',actions];
   }));
 }
+// Search uses the server's complete customer balances, not the history page.
+let creditRequest = 0, creditSearchTimer, creditContext='', creditOverdueOnly=false;
+async function loadCreditCustomers() {
+  const serial=++creditRequest, owner=state.user?.id, branch=state.filter;
+  if(!owner || state.offline){$('#credit-overdue-alert').hidden=true;return;}
+  const context=`${owner}:${branch}`;if(context!==creditContext){creditContext=context;state.creditCustomer=null;state.creditInvoices=[];state.creditCustomerPage=0;$('#credit-customer-detail').hidden=true;$('#credit-due-card').hidden=true;$('#credit-customer-results').replaceChildren();$('#credit-overdue-alert').hidden=true;renderCredit();}
+  const params=new URLSearchParams({search:$('#credit-search').value,limit:20,offset:state.creditCustomerPage*20,overdue_only:creditOverdueOnly});
+  if(branch)params.set('branch_id',branch);
+  const result=await api('/credit-customers?'+params,{forceOnline:true});
+  if(serial!==creditRequest || owner!==state.user?.id || branch!==state.filter || state.offline)return;
+  state.creditCustomers=result.customers;
+  $('#credit-overdue-alert').hidden=!result.overdue_invoices;
+  $('#credit-overdue-text').textContent=`Overdue payments: ${result.overdue_invoices} invoice(s), ${money(result.overdue_amount)} still owed.`;
+  const host=$('#credit-customer-results');host.replaceChildren();
+  for(const customer of result.customers){const button=node('button',`${customer.name}${customer.phone?' / '+customer.phone:''} / ${branchName(customer.branch_id)} / Owes ${money(customer.outstanding)}${customer.overdue_invoices?' / OVERDUE':''}`,'secondary');button.type='button';button.addEventListener('click',()=>selectCreditCustomer(customer).catch(error=>notice(error.message,true)));host.append(button);}
+  if(!result.customers.length)host.append(node('p',creditOverdueOnly?'No overdue customers match this search.':'No customers found. Add a customer to record their first credit sale.'));
+  $('#credit-customers-prev').disabled=!state.creditCustomerPage;
+  $('#credit-customers-next').disabled=result.customers.length<20;
+  if(state.creditCustomer){
+    if(state.creditCustomer.branch_id!==Number(branch) && branch){state.creditCustomer=null;state.creditInvoices=[];$('#credit-customer-detail').hidden=true;renderCredit();}
+    else {let customer=result.customers.find(c=>c.id===state.creditCustomer.id);if(!customer){const detail=await api('/credit-customers?customer_id='+state.creditCustomer.id+(branch?'&branch_id='+branch:''));if(serial!==creditRequest||owner!==state.user?.id||branch!==state.filter||state.offline)return;customer=detail.customers[0];}if(customer)await selectCreditCustomer(customer,false);}
+  }
+}
+let creditInvoiceRequest=0;
+async function selectCreditCustomer(customer,scroll=true) {
+  if(readPending($('#repayment-form')) && state.creditCustomer?.id!==customer.id){notice('Retry the saved repayment first.',true);return;}
+  const serial=++creditInvoiceRequest, owner=state.user?.id,branch=state.filter;
+  if(state.creditCustomer?.id!==customer.id){$('#credit-due-card').hidden=true;$('#credit-customer-detail').hidden=true;$('#repayment-form').reset();state.creditInvoices=[];renderCredit();}
+  state.creditCustomer=customer;
+  const invoices=[];
+  for(let offset=0;;offset+=500){const page=await api(`/credit-sales?customer_id=${customer.id}&unpaid_only=true&limit=500&offset=${offset}${branch?'&branch_id='+branch:''}`);invoices.push(...page);if(page.length<500)break;}
+  if(serial!==creditInvoiceRequest || owner!==state.user?.id || state.creditCustomer?.id!==customer.id || branch!==state.filter || state.offline)return;
+  state.creditInvoices=invoices;
+  $('#credit-customer-detail').hidden=false;
+  $('#credit-customer-name').textContent=customer.name;
+  // Recalculate the outstanding figure from all unpaid invoices after a payment.
+  const owed=invoices.reduce((total,invoice)=>total+kobo(invoice.outstanding),0n);
+  const summary=$('#credit-customer-summary');summary.replaceChildren();
+  for(const [label,value] of [['Branch',branchName(customer.branch_id)],['Phone',customer.phone||'Not recorded'],['Still owed',money(decimal(owed))],['Total credit',money(customer.original_credit)],['Net repayments',money(customer.repaid)],['Returns / corrections',money(customer.debt_reduced)],['Last payment',customer.last_payment_at?date(customer.last_payment_at):'None']]){const entry=node('span');entry.append(node('strong',label+': '),document.createTextNode(value));summary.append(entry);}
+  $('#credit-new-sale').disabled=!customer.is_active;
+  $('#credit-invoice-help').textContent=invoices.length?'Choose Repay beside an invoice.':'No unpaid invoices. This customer owes nothing.';
+  renderCredit();
+  if(scroll)$('#credit-customer-detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function updateCreditPayment(){
+  const form=$('#repayment-form'),invoice=state.creditInvoices.find(item=>item.id===Number(field(form,'order_id')));
+  $('#credit-repayment-card').hidden=state.offline || (!invoice && !readPending(form));
+  $('#credit-payment-help').textContent=invoice?`${invoice.customer_name} / ${invoice.receipt_number}. Outstanding: ${money(invoice.outstanding)}.`:'Choose a customer and an unpaid invoice above.';
+  if(invoice)form.elements.amount.max=invoice.outstanding;else form.elements.amount.removeAttribute('max');
+}
+$('#repayment-order').addEventListener('change',updateCreditPayment);
+$('#credit-search').addEventListener('input',()=>{clearTimeout(creditSearchTimer);state.creditCustomerPage=0;if(!readPending($('#repayment-form'))){state.creditCustomer=null;state.creditInvoices=[];$('#credit-customer-detail').hidden=true;$('#credit-due-card').hidden=true;$('#repayment-form').reset();renderCredit();}creditSearchTimer=setTimeout(()=>loadCreditCustomers().catch(error=>notice(error.message,true)),250);});
+for(const [id,step] of [['credit-customers-prev',-1],['credit-customers-next',1]])$( '#'+id).addEventListener('click',()=>{state.creditCustomerPage=Math.max(0,state.creditCustomerPage+step);loadCreditCustomers().catch(error=>notice(error.message,true));});
+function filterOverdue(value){creditOverdueOnly=value;state.creditCustomerPage=0;$('#credit-overdue-filter').textContent=value?'Show all customers':'Show overdue customers';$('#credit-overdue-filter').setAttribute('aria-pressed',String(value));loadCreditCustomers().catch(error=>notice(error.message,true));}
+$('#credit-overdue-filter').addEventListener('click',()=>filterOverdue(!creditOverdueOnly));
+$('#review-overdue').addEventListener('click',()=>{showView('credit');$('#credit-search').value='';filterOverdue(true);});
+$('#credit-change-customer').addEventListener('click',()=>{if(readPending($('#repayment-form'))){notice('Retry the saved repayment first.',true);return;}creditInvoiceRequest++;state.creditCustomer=null;state.creditInvoices=[];$('#repayment-form').reset();$('#credit-customer-detail').hidden=true;$('#credit-due-card').hidden=true;renderCredit();$('#credit-search').scrollIntoView({behavior:'smooth',block:'center'});$('#credit-search').focus({preventScroll:true});});
+$('#credit-add-customer').addEventListener('click',()=>{showView('customers');$('#customer-form').scrollIntoView({behavior:'smooth'});});
+$('#credit-new-sale').addEventListener('click',async()=>{const customer=state.creditCustomer;if(!customer)return;if(readPending($('#sale-form'))||state.cart.length){notice('Complete or clear the current basket before starting another credit sale.',true);showView('sales');return;}showView('sales');const form=$('#sale-form');form.elements.branch_id.value=customer.branch_id;form.elements.payment_method.value='credit';try{await updateCreditCustomer();form.elements.customer_id.value=customer.id;await updatePosStock();$('#pos-search').focus();}catch(error){notice(error.message,true);}});
+$('#credit-due-cancel').addEventListener('click',()=>$('#credit-due-card').hidden=true);
+$('#credit-due-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type=submit]');button.disabled=true;try{await api(`/credit-sales/${field(form,'order_id')}/due-date`,{method:'POST',body:{due_date:field(form,'due_date'),expected_version:Number(field(form,'expected_version'))}});$('#credit-due-card').hidden=true;notice('Payment due date saved.');await loadCreditCustomers();}catch(error){notice(error.message,true);}finally{button.disabled=false;}});
+// In-app alerts refresh while signed in. No customer debt is cached offline.
+setInterval(()=>{if(state.user&&!state.offline&&!document.hidden)loadCreditCustomers().catch(()=>{});},60000);
+
 $('#repayment-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;stockSubmit(form,'/credit-repayments',()=>({order_id:Number(field(form,'order_id')),amount:field(form,'amount'),payment_method:field(form,'payment_method'),notes:nullable(field(form,'notes'))}),record=>{notice(`Repayment ${record.receipt_number} recorded. Outstanding: ${money(record.outstanding)}.`);});});
 $('#repayment-void-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;stockSubmit(form,`/credit-repayments/${field(form,'repayment_id')}/void`,()=>({reason:field(form,'reason').trim()}),record=>{form.hidden=true;notice(`Repayment reversed: ${record.receipt_number}.`);});});
 

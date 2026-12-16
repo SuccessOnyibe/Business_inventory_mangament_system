@@ -118,3 +118,59 @@ There are no real sample credit transactions in the working database.
 See OPERATIONS_GUIDE.md for staff instructions and ACCEPTANCE_WALKTHROUGH.md for
 business review scenarios. Opening debts that predate this ledger need a separate
 owner-approved migration, rather than fake stock sales.
+
+
+## Simple customer credit screen and overdue alerts (16 December 2026)
+
+1. Open **Customer credit**, then type a customer name or phone number.
+2. Tap the customer. Their balance and all unpaid invoices appear, including
+   invoices older than the current sales-history page.
+3. Tap **Repay**, enter the amount actually collected, choose Cash or POS, and
+   save. The confirmation shows the remaining invoice balance.
+4. Open **Payment history and receipts** to print a payment receipt. Only a
+   Manager/Admin can reverse a mistaken repayment.
+
+If the customer has no debt, the screen says so. **Add customer** creates a
+contact; **Record a new credit sale** opens Sales with that customer and branch
+selected. Adding a contact alone does not create a debt. Inactive customers can
+still repay existing debts, but cannot receive a new credit sale.
+
+New credit sales ask for a payment due date. Managers/Admins can use **Set due
+date** or **Change due date** on an unpaid invoice, including older invoices.
+Existing invoices have no invented date and show **Due date not set**. Older
+queued offline sales without a date remain accepted when uploaded.
+
+An unpaid invoice becomes overdue on the day **after** its due date, using
+Africa/Lagos. An in-app alert shows the number and amount of overdue invoices;
+**Review debts** shows overdue customers. **Show all customers** restores the
+normal list. Alerts refresh on login, refresh, after payments/date changes, and
+approximately every minute while the signed-in online app is visible. Partial
+repayments reduce the alerted amount. Full repayment or a debt-clearing return
+removes that invoice from the alert; reversing a payment may make it overdue
+again. These are in-app alerts, not SMS/email or notifications while the app is
+closed. Credit collection screens and alerts require an internet connection.
+
+Customer search and alert totals are calculated by the backend for the allowed
+branch scope. Salespersons cannot see another branch's customers or alerts.
+Payment history remains an append-only ledger. Date changes have a separate
+audit trail (actor, old/new dates and timestamp), and a version check prevents
+silently overwriting a concurrent date change. Retrying the same date save does
+not create another audit entry. Invoice dates, amounts and stock history are
+not rewritten by changing a payment deadline.
+
+### Schema rollout
+
+Apply `credit_due_dates_schema.sql` after `credit_schema.sql` (and the existing
+barcode migration). It creates two new tables and one index, inside a
+transaction; it does not backfill dates or modify existing invoices, repayments
+or stock. Apply it before deploying code that queries payment dates. New invoice
+creation saves the due date and initial audit entry in the same transaction as
+the invoice and stock movement, so a failed sale leaves no orphan date.
+
+API additions: `GET /credit-customers` supports name/phone search, branch scope,
+customer ID, overdue-only filtering and pagination. Its customer totals cover
+all invoices, regardless of history pagination. `GET /credit-sales` additionally
+supports `customer_id` and `unpaid_only`, returning due dates and overdue status.
+Managers/Admins use `POST /credit-sales/{id}/due-date` with `due_date` and
+`expected_version` (zero if no date exists). Checkout accepts an optional
+`due_date` for credit only; the current UI requires it for new credit sales.

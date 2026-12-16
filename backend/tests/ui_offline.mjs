@@ -99,7 +99,7 @@ try {
   await sale(3,'pos');await wait("state.cart.length===0 && document.querySelector('#connection-status').textContent.includes('2 sale(s)')");
   // Credit uses a previously downloaded branch customer, without an online lookup.
   await navigate('sales');await fill('sale-form',{branch_id:'1',product_id:'1',quantity:'1',unit_price:'25000',payment_method:'credit'});
-  await wait("!document.querySelector('#credit-customer').disabled");await fill('sale-form',{customer_id:String(customer.id)});await submit('sale-form');
+  await wait("!document.querySelector('#credit-customer').disabled");await fill('sale-form',{customer_id:String(customer.id),due_date:'2099-01-01'});await submit('sale-form');
   await wait("state.cart.length===0 && document.querySelector('#connection-status').textContent.includes('3 sale(s)')");
   // A storage failure must leave the basket available, with no extra queued sale.
   await evaluate("window.realEnqueue=OfflineDB.enqueue;OfflineDB.enqueue=async()=>{throw new Error('Simulated storage full')}");

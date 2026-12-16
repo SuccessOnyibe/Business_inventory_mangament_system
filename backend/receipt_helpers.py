@@ -98,4 +98,7 @@ def decorate_receipt(cursor, receipt):
         'partially_returned' if corrections else 'completed')
     if receipt.get('payment_method') == 'credit':
         receipt.update(credit_totals(cursor, receipt['id']))
+        cursor.execute('SELECT due_date FROM credit_due_dates WHERE order_id=%s', (receipt['id'],))
+        due = cursor.fetchone()
+        receipt['due_date'] = due[0].isoformat() if due else None
     return receipt

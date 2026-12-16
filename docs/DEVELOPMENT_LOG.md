@@ -895,3 +895,34 @@ business data changes are needed.
 Deployed commit 2f3d062 to Free staging. Live Chrome checks confirmed immediate
 partial-name results, no false barcode error, mobile width containment and Escape
 closing. Verification submitted no stock or financial transactions.
+
+
+## Simple customer credit and overdue alerts - 16 December 2026 (WAT)
+
+Added customer name/phone search, branch-scoped debt summaries, all unpaid
+invoices independent of history pagination, tap-to-open repayment forms and
+collapsible payment history. Added clear no-customer/no-debt states and shortcuts
+to add a contact or start a credit sale. Customer changes clear the previous
+payment selection; saved repayment retries retain their frozen invoice/body.
+
+New credit sales ask for a payment due date. Managers/Admins can set or change
+an unpaid invoice deadline with optimistic version checks and a dated audit
+trail. In-app overdue alerts use the server's Africa/Lagos date, net repayments
+and debt-reducing corrections. Alerts refresh while signed in and online, and
+Review debts filters overdue customers. Original invoices and amounts are not
+rewritten. Older offline checkout requests without a date remain compatible.
+
+Validation: 183 backend tests passed, including concurrent repayments, deadline
+rollback/auditing, branch privacy, and balances across 102 invoices despite a
+100-row history page. Final fresh-browser smoke checks passed customer search,
+date edits, overdue alert changes, repayments, reversals and existing workflows.
+Offline/PWA tests passed cash/POS/credit queues, reload, safe replay, conflicts,
+session expiry and account isolation. Layout checks passed 72 page/viewport
+combinations and handheld touch controls; markup/static checks also passed.
+
+Tested the additive schema migration and read endpoints on an isolated Neon
+branch before applying the migration to festy_staging. It creates two empty
+tables and an index; no dates were invented and no existing stock, sales or
+repayment records were changed. QA branch credit-due-qa-20261216 expires on
+18 December 2026 at 20:00 UTC. Business transaction tests used disposable local
+PostgreSQL only. The PWA shell version is festy-shell-6.
