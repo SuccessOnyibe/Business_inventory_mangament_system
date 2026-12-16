@@ -269,3 +269,25 @@ Public live verification confirmed readiness and matching deployed text assets
 (normalizing UTF-8 BOM/line endings). An isolated Chrome session verified the
 new controls, the 11-file festy-shell-6 cache and offline public-shell reload.
 Auto-deploy remains disabled and the service remains on the Free plan.
+
+
+## Supermarket-style receipts (2026-12-16)
+
+Deployed source cf3f1b7f5d8d4680bfc4b71970e06e59a918224f with a clean build:
+dep-dchfoj6q1p3s73alavp0. Receipts now use monochrome business branding, the
+owner-confirmed address/phone numbers, cashier, Lagos timestamp, itemized prices,
+totals and a confirmed-reference barcode. Both 58 mm and 80 mm rolls are supported;
+the device remembers its paper preference. Credit, repayment, correction and
+provisional-sale details remain intact. No database or transaction rules changed.
+
+Receipt-specific browser checks passed both widths, real barcode decoding,
+CSP-compatible SVG colors, print PDFs, bulk amounts, escaping and financial
+receipt variants. Online workflow, offline/PWA replay and three static/markup
+checks also passed. Sample PDFs in docs/receipt-samples are marked SAMPLE and
+use synthetic data. A physical POS test print remains necessary to confirm its
+unknown paper size and printer driver.
+
+Live public verification confirmed readiness, matching text assets including
+the vendored barcode generator, business contact text, SVG presentation colors,
+and 12-file festy-shell-7 caching plus offline public-shell reload. No live sale,
+stock or payment requests were submitted. Service remains Free; auto-deploy is off.
